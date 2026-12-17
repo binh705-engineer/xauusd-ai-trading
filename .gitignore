@@ -6,3 +6,4 @@ references/
 *.parquet
 *.pdf
 .ipynb_checkpoints/
+logs/*.log
