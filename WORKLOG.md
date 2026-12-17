@@ -35,3 +35,16 @@
   - LIT: sweep rồi CHoCH (`lit_*`). Lotus MMXM: sweep, displacement, FVG (`mmxm_*`). Silver Bullet: khung giờ killzone (`kz_*`).
   - Gộp thành `setup_score` = tín hiệu tăng trừ tín hiệu giảm; thêm các cột này vào khung lớn (H4/D1/W1).
 - Thay đổi cách train: bỏ feature chế độ (mức macro thô, ATR%, tháng, giờ tới sự kiện) và thay bằng cờ "trong 24h quanh FOMC/NFP"; tham số LightGBM chặt hơn; thêm chế độ nhị phân (chỉ học hướng khi giá chạm một barrier).
+
+### 16:00 UTC — kết quả v2 và kiểm tra từng setup như một quy tắc giao dịch
+- **v2** (feature mới, bỏ feature chế độ, tham số chặt):
+  - Đúng hướng tổng thể vẫn thấp hơn "luôn đoán tăng" (H2 0.49 so với 0.52; D1 0.55 so với 0.59) vì vàng có xu hướng tăng dài hạn.
+  - D1 nhị phân trông đẹp (70% khi tự tin, +0.36R) nhưng 95% là lệnh long trong 2024–2025; long mọi nến cùng thời điểm còn được +0.45R. Không phải kỹ năng thật.
+  - H2 nhị phân: +0.24R ở ngưỡng 0.2 nhưng phần lớn lời đến từ năm 2018, không ổn định.
+  - Early stopping thường dừng sau 1–3 cây, nghĩa là tập validation quá nhiễu.
+  - Feature hay được dùng nhất: khoảng cách tới mức QM (D1/W1), FVG tuần, OCL tuần, LIT trên D1.
+- **Kiểm tra quy tắc** (`src/xau/rules.py`, kết quả ở `data/artifacts/rule_backtest.csv`), 2013–2026, thoát ở ±1.5 ATR hoặc hết hạn, trừ spread:
+  - Không setup nào có lợi thế có ý nghĩa thống kê một cách ổn định qua các năm.
+  - Tốt nhất trên H4: CHoCH tăng (+0.07R/lệnh, 54% thắng, 9/14 năm dương, t = 1.2) và LIT sweep+CHoCH tăng (+0.06R, 8/14 năm).
+  - Các mức SNR/OCL kích hoạt quá dày (~2000 lần/năm trên H2), nên tự thân chúng không phân biệt được.
+- Hướng tiếp theo (v3): bỏ early stopping, dùng số cây cố định và trung bình 5 seed; thử thêm nhãn "xu hướng" (giá trung bình N nến tới so với giá hiện tại); đo kỹ năng bằng balanced accuracy theo hướng (0.5 = không có kỹ năng, đã loại ảnh hưởng của xu hướng tăng dài hạn).

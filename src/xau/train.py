@@ -73,14 +73,29 @@ def trade_readout(p: np.ndarray, d: pd.DataFrame, thr: float) -> dict:
     mult = SETTINGS_TF["mult"]
     cost_r = SPREAD_USD / (mult * d["atr"].values)
     r = side * d["r_long"].values - cost_r
+    r_al = (d["r_long"].values - cost_r)[m]  # always long on the same bars
     r = r[m]
     return {"thr": thr, "n": int(m.sum()), "trades_per_year": float(m.sum() / max(1, d.index.year.nunique())),
             "win_rate": float((r > 0).mean()), "avg_R": float(r.mean()), "sum_R": float(r.sum()),
-            "long_share": float((side[m] == 1).mean())}
+            "long_share": float((side[m] == 1).mean()), "avg_R_always_long_same_bars": float(r_al.mean())}
+
+
+def trend_label(tf: str, index: pd.Index, atr: pd.Series, horizon: int, dead: float = 0.5) -> pd.DataFrame:
+    """Alternative 'chart trend' label: where is the AVERAGE price of the next `horizon`
+    bars relative to the current close? +1 above by > dead*ATR, -1 below, else 0.
+    Less sensitive to a single spike than the barrier label. r_long stays the barrier P&L."""
+    from .bars import load
+    c = load(tf)["close"].reindex(index)
+    fut = c[::-1].rolling(horizon).mean()[::-1].shift(-1)
+    x = (fut - c) / atr
+    y = np.where(x > dead, 1, np.where(x < -dead, -1, 0)).astype(float)
+    y[x.isna().values] = np.nan
+    return pd.DataFrame({"y": y}, index=index)
 
 
 def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, tag: str = "base",
-        drop_regime: bool = False, reg: bool = False, binary: bool = False, events_only: str | None = None) -> dict:
+        drop_regime: bool = False, reg: bool = False, binary: bool = False, events_only: str | None = None,
+        fixed_rounds: int = 0, seeds: int = 1, label: str = "barrier") -> dict:
     """binary: learn only P(up | a barrier was hit), i.e. trend direction, ignoring flat outcomes.
     events_only: train and test only on bars where a setup column is non-zero (meta-labelling)."""
     global SETTINGS_TF
@@ -88,6 +103,8 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
     h = SETTINGS_TF["horizon"]
     df = pd.read_parquet(PROCESSED / f"dataset_{tf}.parquet")
     df = add_event_flags(df)
+    if label == "trend":
+        df["y"] = trend_label(tf, df.index, df["atr"], h)["y"]
     df = df[df["y"].notna()]
     df = df[df.index.year >= 2013]  # first year only warms up rolling features
     cols = feature_cols(df, exclude, drop_regime)
@@ -112,10 +129,21 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
         else:
             ytr, yva = (tr["y"].values + 1).astype(int), (va["y"].values + 1).astype(int)
         lab = (lambda y: (y > 0).astype(int)) if binary else (lambda y: y)
-        m = lgb.train(params, lgb.Dataset(tr[cols], lab(ytr)), num_boost_round=3000,
-                      valid_sets=[lgb.Dataset(va[cols], lab(yva))],
-                      callbacks=[lgb.early_stopping(200, verbose=False)])
-        p = m.predict(test[cols], num_iteration=m.best_iteration)
+        if fixed_rounds:
+            # no early stopping: the validation slice is too small/noisy to pick a round count
+            trall = train[train["y"] != 0] if binary else train
+            yall = (trall["y"].values > 0).astype(int) if binary else (trall["y"].values + 1).astype(int)
+            ps = []
+            for sd in range(seeds):
+                m = lgb.train({**params, "seed": 7 + sd}, lgb.Dataset(trall[cols], yall), num_boost_round=fixed_rounds)
+                ps.append(m.predict(test[cols]))
+            p = np.mean(ps, axis=0)
+            m.best_iteration = fixed_rounds
+        else:
+            m = lgb.train(params, lgb.Dataset(tr[cols], lab(ytr)), num_boost_round=3000,
+                          valid_sets=[lgb.Dataset(va[cols], lab(yva))],
+                          callbacks=[lgb.early_stopping(200, verbose=False)])
+            p = m.predict(test[cols], num_iteration=m.best_iteration)
         if binary:  # express as [down, flat, up] so the read-outs stay the same
             p = np.column_stack([1 - p, np.zeros_like(p), p])
         yt = (test["y"].values + 1).astype(int)
@@ -152,12 +180,16 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
     persist_acc = float(((st == 1) & (yt == 2) | (st == -1) & (yt == 0)).sum() / max(1, (st != 0).sum()))
     nf = yt != 1
     dir_acc = float(((p[nf, 2] > p[nf, 0]) == (yt[nf] == 2)).mean())
+    pu = p[nf, 2] > p[nf, 0]
+    up_true = yt[nf] == 2
+    dir_bal = float((pu[up_true].mean() + (~pu[~up_true]).mean()) / 2)  # 0.5 = no skill, drift-free
     up_share_train = float((df["y"] > 0).sum() / max(1, (df["y"] != 0).sum()))
     summary = {
         "dir_logloss": float(np.mean([f["dir_logloss"] for f in folds])),
         "dir_logloss_prior": float(np.mean([f["dir_logloss_prior"] for f in folds])),
         "tf": tf, "tag": tag, "binary": binary, "reg": reg, "drop_regime": drop_regime, "events_only": events_only,
         "directional_acc_all": dir_acc,
+        "directional_bal_acc": dir_bal,
         "directional_acc_always_up": float((yt[nf] == 2).mean()),
         "up_share_all_data": up_share_train, "n_features": len(cols), "test_years": f"{years[0]}-{years[-1]}", "n_test": len(D),
         "label_dist": {str(k): float(v) for k, v in pd.Series(D["y"]).value_counts(normalize=True).sort_index().items()},
@@ -208,10 +240,14 @@ if __name__ == "__main__":
     ap.add_argument("--reg", action="store_true")
     ap.add_argument("--binary", action="store_true")
     ap.add_argument("--events-only", default=None)
+    ap.add_argument("--fixed-rounds", type=int, default=0)
+    ap.add_argument("--seeds", type=int, default=1)
+    ap.add_argument("--label", choices=["barrier", "trend"], default="barrier")
     a = ap.parse_args()
     for tf in a.tf:  # one model at a time
-        s = run(tf, a.first_test_year, a.exclude, a.tag, a.drop_regime, a.reg, a.binary, a.events_only)
-        print(json.dumps({k: s[k] for k in ("tf", "tag", "n_test", "directional_acc_all", "directional_acc_always_up",
+        s = run(tf, a.first_test_year, a.exclude, a.tag, a.drop_regime, a.reg, a.binary, a.events_only,
+                a.fixed_rounds, a.seeds, a.label)
+        print(json.dumps({k: s[k] for k in ("tf", "tag", "n_test", "directional_bal_acc", "directional_acc_all", "directional_acc_always_up",
                                             "dir_logloss", "dir_logloss_prior",
                                             "acc", "logloss", "logloss_prior", "acc_structure_persistence",
                                             "directional_acc_when_confident", "trading")}, indent=1, default=float), flush=True)
