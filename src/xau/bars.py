@@ -12,7 +12,7 @@ import pandas as pd
 
 from .paths import PROCESSED
 
-RULES = {"H1": "1h", "H2": "2h", "H4": "4h", "D1": "1D", "W1": "W"}
+RULES = {"M15": "15min", "H1": "1h", "H2": "2h", "H4": "4h", "D1": "1D", "W1": "W"}
 AGG = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
 
 
@@ -29,7 +29,7 @@ def resample(m1: pd.DataFrame, tf: str) -> pd.DataFrame:
     bars["n_min"] = g["minutes"].sum() if "minutes" in m1 else g["close"].count()
     bars = bars.dropna(subset=["open"])
     # drop stub bars (e.g. a few minutes of data on a holiday)
-    min_minutes = {"H1": 20, "H2": 40, "H4": 60, "D1": 240, "W1": 1000}[tf]
+    min_minutes = {"M15": 5, "H1": 20, "H2": 40, "H4": 60, "D1": 240, "W1": 1000}[tf]
     bars = bars[bars["n_min"] >= min_minutes]
     open_local = bars.index
     span = pd.Timedelta(days=5) if tf == "W1" else pd.Timedelta(rule)
@@ -44,7 +44,7 @@ def resample(m1: pd.DataFrame, tf: str) -> pd.DataFrame:
 
 def build_all(m1: pd.DataFrame) -> dict[str, pd.DataFrame]:
     out = {}
-    for tf in RULES:
+    for tf in [t for t in RULES if t != "M15"]:
         b = resample(m1, tf)
         b.to_parquet(PROCESSED / f"XAUUSD_{tf}.parquet")
         out[tf] = b

@@ -29,6 +29,10 @@ def build(tf: str, m1: pd.DataFrame | None = None, use_macro: bool = True) -> pd
     X = feats[tf]
     for t in HTF_OF[tf]:
         X = F.attach_htf(X, feats[t], t.lower())
+    m15p = PROCESSED / "m15_features.parquet"
+    if m15p.exists():
+        from .ltf import attach
+        X = attach(X, pd.read_parquet(m15p))
     if use_macro:
         X = pd.concat([X, macro_features(X["close_time"])], axis=1)
     y = L.triple_barrier(bars[tf], X["atr"], **L.SETTINGS[tf])
