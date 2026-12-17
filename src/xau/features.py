@@ -137,7 +137,7 @@ def structure(df: pd.DataFrame, A: pd.Series, k: int, tag: str) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- SNR (Malaysian SNR / MSNR key levels)
 def _level_book(df: pd.DataFrame, A: pd.Series, births: list[tuple[int, float, int]], tag: str,
-                max_age: int = 300) -> pd.DataFrame:
+                max_age: int = 300, max_touch: int = 3) -> pd.DataFrame:
     """Track horizontal levels the MSNR / SNR-Malaysia way.
 
     births: (bar index known, price, side) with side +1 = support, -1 = resistance.
@@ -160,8 +160,8 @@ def _level_book(df: pd.DataFrame, A: pd.Series, births: list[tuple[int, float, i
         rej_res = rej_sup = 0
         keep = []
         for lv in levels:
-            if i - lv["born"] > max_age:
-                continue
+            if i - lv["born"] > max_age or lv["touch"] > max_touch:
+                continue  # MSNR: a level is only valid for a few touches, then it is used up
             p = lv["p"]
             if i == lv["born"] + 1:
                 lv["miss"] = not (l[i] <= p <= h[i])
@@ -212,11 +212,16 @@ def snr_levels(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
     o, c = df["open"].values, df["close"].values
     bull = c > o
     births = []
-    for i in range(1, len(df)):
-        if bull[i - 1] and not bull[i]:
-            births.append((i, c[i - 1], -1))
-        elif not bull[i - 1] and bull[i]:
-            births.append((i, c[i - 1], 1))
+    k = 3  # keep only visible peaks/troughs of the close line, confirmed k bars later
+    for i in range(k + 1, len(df)):
+        j = i - k
+        win = c[j - k:j + k + 1] if j - k >= 0 else None
+        if win is None:
+            continue
+        if bull[j] and not bull[j + 1] and c[j] == win.max():
+            births.append((i, c[j], -1))
+        elif not bull[j] and bull[j + 1] and c[j] == win.min():
+            births.append((i, c[j], 1))
     return _level_book(df, A, births, "snr")
 
 
@@ -225,8 +230,12 @@ def ocl_levels(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
     the level is the junction close(1st) / open(2nd). Two bearish candles give a
     resistance (sell) level, two bullish candles a support (buy) level."""
     o, c = df["open"].values, df["close"].values
+    a = A.values
     births = []
     for i in range(1, len(df)):
+        strong = abs(c[i - 1] - o[i - 1]) > 0.5 * a[i] and abs(c[i] - o[i]) > 0.5 * a[i]  # two full-bodied candles
+        if not strong:
+            continue
         if c[i - 1] < o[i - 1] and c[i] < o[i]:
             births.append((i, (c[i - 1] + o[i]) / 2, -1))
         elif c[i - 1] > o[i - 1] and c[i] > o[i]:

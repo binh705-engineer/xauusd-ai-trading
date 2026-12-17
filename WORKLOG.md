@@ -56,3 +56,17 @@
 - `src/xau/train_move.py`: dự đoán có chạy ≥ 2.5 ATR trong tầm nhìn hay không. AUC H2 0.619, H4 0.593, D1 0.639,
   so với 0.58 / 0.56 / 0.57 khi chỉ dùng biến động. Đây là tín hiệu ổn định đầu tiên.
 - Tổng hợp: `reports/RESULTS.md`.
+
+### 17:30 UTC — v4: làm sạch mức MSNR/SNR, hướng tại POI khung lớn, nhãn nến kế tiếp
+- Đã tải đủ 180/180 tháng (có 05/2020), dựng lại toàn bộ nến và dataset.
+- Mức SNR trước đây quá dày (trung bình 27 mức trong 1 ATR trên D1). Sửa lại: chỉ lấy đỉnh/đáy rõ của đường giá đóng cửa
+  (xác nhận sau 3 nến), mức hết hiệu lực sau 3 lần chạm (MSNR: "safe fresh levels used"), OCL phải gồm 2 nến thân > 0.5 ATR.
+- Kết quả (balanced accuracy theo hướng, 0.5 = không có kỹ năng):
+  - Nhãn barrier: D1 0.521, H4 0.497, H2 0.504.
+  - Chỉ train/test tại POI khung D1/W1 (Alchemist/MSNR: chỉ giao dịch ở mức khung lớn): H4 0.489, H2 0.499.
+  - Hướng nến D1 kế tiếp: 0.504. Hướng sau 5 nến D1: 0.493.
+- Model nhịp mạnh vẫn ổn định: AUC D1 0.630, H4 0.595, H2 0.622.
+- Kết luận đến giờ: với dữ liệu H1 trở lên, các tín hiệu PTKT trong tài liệu không dự đoán được hướng tốt hơn ngẫu nhiên khi
+  kiểm tra ngoài mẫu. Thứ tiếp theo đáng thử là xác nhận ở khung nhỏ (LTF CHoCH trong POI khung lớn, đúng mô hình vào lệnh
+  của tài liệu), cần dữ liệu M1/M15. Đang tải M1 rất chậm (1 request mỗi 3 giây) để không bị Dukascopy chặn; Dukascopy đang
+  chặn tạm, script tự chờ.

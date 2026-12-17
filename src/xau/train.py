@@ -80,6 +80,33 @@ def trade_readout(p: np.ndarray, d: pd.DataFrame, thr: float) -> dict:
             "long_share": float((side[m] == 1).mean()), "avg_R_always_long_same_bars": float(r_al.mean())}
 
 
+def add_poi(df: pd.DataFrame, near: float = 0.15) -> pd.DataFrame:
+    """At a higher-timeframe point of interest (Alchemist/MSNR: trade only at HTF key levels):
+    within `near` ATR (of this timeframe) of a D1/W1 SNR, OCL or QM level, or inside a D1/W1 FVG,
+    or the D1/W1 candle is turtle-souping the previous one."""
+    conds = []
+    for tf in ("d1", "w1"):
+        for kind in ("snr", "ocl", "qm"):
+            for side in ("res", "sup"):
+                c = f"{tf}_{kind}_{side}_dist"
+                if c in df:
+                    conds.append(df[c].abs() < near)  # distance is in ATR of that higher timeframe
+        for c in (f"{tf}_crt_bull_live", f"{tf}_crt_bear_live"):
+            if c in df:
+                conds.append(df[c] > 0)
+    if not conds:
+        df["poi"] = 1
+    else:
+        df["poi"] = pd.concat(conds, axis=1).fillna(False).any(axis=1).astype(int)
+    return df
+
+
+def nextbar_label(tf: str, index: pd.Index, horizon: int) -> pd.Series:
+    from .bars import load
+    c = load(tf)["close"].reindex(index)
+    return np.sign(c.shift(-horizon) - c).where(c.shift(-horizon).notna())
+
+
 def trend_label(tf: str, index: pd.Index, atr: pd.Series, horizon: int, dead: float = 0.5) -> pd.DataFrame:
     """Alternative 'chart trend' label: where is the AVERAGE price of the next `horizon`
     bars relative to the current close? +1 above by > dead*ATR, -1 below, else 0.
@@ -105,6 +132,11 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
     df = add_event_flags(df)
     if label == "trend":
         df["y"] = trend_label(tf, df.index, df["atr"], h)["y"]
+    elif label.startswith("next"):
+        hh = int(label[4:] or 1)
+        df["y"] = nextbar_label(tf, df.index, hh)
+        h = max(h, hh)
+    df = add_poi(df)
     df = df[df["y"].notna()]
     df = df[df.index.year >= 2013]  # first year only warms up rolling features
     cols = feature_cols(df, exclude, drop_regime)
@@ -242,7 +274,7 @@ if __name__ == "__main__":
     ap.add_argument("--events-only", default=None)
     ap.add_argument("--fixed-rounds", type=int, default=0)
     ap.add_argument("--seeds", type=int, default=1)
-    ap.add_argument("--label", choices=["barrier", "trend"], default="barrier")
+    ap.add_argument("--label", default="barrier", help="barrier | trend | next<N> (sign of close N bars ahead)")
     a = ap.parse_args()
     for tf in a.tf:  # one model at a time
         s = run(tf, a.first_test_year, a.exclude, a.tag, a.drop_regime, a.reg, a.binary, a.events_only,

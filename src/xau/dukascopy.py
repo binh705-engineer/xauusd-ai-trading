@@ -65,7 +65,7 @@ def fetch_day(sym: str, day: dt.date, side: str = "BID", session: requests.Sessi
     return df[df["volume"] > 0]
 
 
-def download(sym: str, start: dt.date, end: dt.date, workers: int = 4) -> None:
+def download(sym: str, start: dt.date, end: dt.date, workers: int = 4, pause: float = 0.3) -> None:
     days = [start + dt.timedelta(n) for n in range((end - start).days + 1)]
     todo = [d for d in days if d.weekday() != 5 and not _day_path(sym, d).exists()]
     print(f"{sym}: {len(todo)} days to fetch ({start} -> {end})", flush=True)
@@ -80,7 +80,7 @@ def download(sym: str, start: dt.date, end: dt.date, workers: int = 4) -> None:
             print(f"  skip {d}: {e}", flush=True)
             failed.append(d)
             return 0
-        time.sleep(0.3)  # be polite: Dukascopy blocks fast clients
+        time.sleep(pause)  # be polite: Dukascopy blocks fast clients
         path = _day_path(sym, d)
         path.parent.mkdir(parents=True, exist_ok=True)
         df.to_parquet(path)  # empty frames are cached too, so holidays are not refetched
@@ -176,9 +176,10 @@ if __name__ == "__main__":
     ap.add_argument("--end", default=str(dt.date.today() - dt.timedelta(days=1)))
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--tf", choices=["M1", "H1"], default="H1")
+    ap.add_argument("--pause", type=float, default=0.3)
     a = ap.parse_args()
     if a.tf == "H1":
         left = download_h1(a.symbol, dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end))
         print(f"done; {left} months failed (rerun to retry)", flush=True)
     else:
-        download(a.symbol, dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end), a.workers)
+        download(a.symbol, dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end), a.workers, a.pause)
