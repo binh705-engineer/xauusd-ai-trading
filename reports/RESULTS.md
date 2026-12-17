@@ -1,4 +1,4 @@
-# Kết quả huấn luyện model XAUUSD (17/12/2026)
+# Kết quả huấn luyện model XAUUSD (cập nhật 18/12/2026)
 
 Dữ liệu: nến H1 Dukascopy 2012 → 11/2026, dựng thành H2/H4/D1. Test walk-forward theo năm
 2018 → 2026: mỗi năm test chỉ dùng model train trên dữ liệu trước năm đó.
@@ -32,6 +32,33 @@ xuất hiện quá dày nên tự thân chúng không phân biệt được.
 
 Ổn định qua các năm, và tốt hơn model chỉ dùng biến động ở phần lớn các năm. Nói cách khác, các dấu hiệu
 PTKT + vĩ mô + lịch sự kiện cho biết KHI NÀO thị trường sắp chạy mạnh, nhưng chưa cho biết chạy HƯỚNG NÀO.
+
+Khung nhỏ hơn cho tín hiệu này rõ hơn:
+
+| Khung | AUC model đầy đủ | AUC chỉ dùng biến động | 20% cao nhất / 20% thấp nhất |
+|---|---|---|---|
+| H1 | **0.731** | 0.661 | 79% / 23% |
+| M15 (thử trên 2017–2019) | **0.773** | 0.701 | 89% / 29% |
+
+Hướng ở H1 là 0.510 và ở M15 là 0.507: vẫn ngang đoán mò.
+
+## 4. Kết hợp: setup tài liệu cho hướng, model nhịp mạnh cho thời điểm
+
+Xem `reports/combo_backtest.csv`, có trừ spread. Bộ lọc làm tăng R trung bình của phần lớn setup. Nhưng ở D1, các setup mua
+sau khi lọc vẫn không hơn việc mua mọi nến "nóng" (+0.25R), tức là lời nhờ vàng tăng. Ở H4, setup bán như CSD giảm (+0.12R)
+và Turtle Soup đỉnh (+0.06R) nhỉnh hơn mốc so sánh, nhưng chưa đủ ý nghĩa thống kê.
+
+## 5. Flipper's Model
+
+Đã thêm vùng đảo chiều −2/−2.5 và −4/−4.5 cùng Inducement. Kiểm tra riêng (`reports/flipper_backtest.csv`): chưa có setup ổn định.
+Vùng lớn mua trên H4 có kết quả tốt (+0.35R, 9/10 năm dương) nhưng chỉ 22 lệnh trong 14 năm, chưa đủ để tin.
+
+## Tóm lại
+
+- Model **dự đoán được khi nào giá sắp chạy mạnh** (ổn định, càng khung nhỏ càng rõ).
+- Model **chưa dự đoán được hướng** tốt hơn ngẫu nhiên, kể cả khi chỉ xét tại các mức/setup trong tài liệu.
+- Bước tiếp theo: khi tải đủ M1, thêm xác nhận khung nhỏ (CHoCH M15 trong POI khung lớn, đúng cách vào lệnh của tài liệu)
+  và tin tức GDELT, rồi train lại H1/H2/H4/D1/M15 lần lượt.
 
 ## Model đã lưu
 `data/artifacts/<khung>/<phiên bản>/model.txt` (LightGBM), kèm dự đoán out-of-sample và độ quan trọng feature.

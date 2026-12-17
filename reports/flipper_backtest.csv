@@ -1,0 +1,21 @@
+tf,signal,n,per_year,win%,avg_R,edge_vs_same_side_every_bar,t_stat,years_positive
+H1,Inducement swept in downtrend (APD),2294,163.9,47.3,-0.086,-0.017,-4.45,3/14
+H1,Inducement swept in uptrend (APD),2266,161.9,46.6,-0.105,-0.046,-5.35,2/14
+H1,"Flipper major reversal zone, sell (FAM -4/-4.5)",153,10.9,46.4,-0.132,-0.062,-1.79,5/14
+H1,"Flipper minor reversal zone, sell (FAM -2/-2.5)",180,12.9,45.6,-0.139,-0.069,-2.01,5/14
+H1,"Flipper major reversal zone, buy (FAM -4/-4.5)",126,9.0,46.8,-0.135,-0.075,-1.66,7/14
+H1,"Flipper minor reversal zone, buy (FAM -2/-2.5)",172,12.3,38.4,-0.249,-0.189,-3.63,2/14
+H2,"Flipper major reversal zone, buy (FAM -4/-4.5)",66,4.7,56.1,0.11,0.146,0.96,9/14
+H2,Inducement swept in downtrend (APD),1091,77.9,52.1,0.008,0.062,0.28,8/14
+H2,"Flipper major reversal zone, sell (FAM -4/-4.5)",87,6.2,48.3,-0.053,0.001,-0.53,6/14
+H2,Inducement swept in uptrend (APD),1172,83.7,48.6,-0.071,-0.035,-2.6,5/14
+H2,"Flipper minor reversal zone, buy (FAM -2/-2.5)",96,6.9,44.8,-0.129,-0.093,-1.34,7/14
+H2,"Flipper minor reversal zone, sell (FAM -2/-2.5)",93,6.6,39.8,-0.215,-0.161,-2.29,3/14
+H4,"Flipper major reversal zone, buy (FAM -4/-4.5)",22,1.6,68.2,0.35,0.373,2.12,9/10
+H4,"Flipper minor reversal zone, sell (FAM -2/-2.5)",63,4.5,52.4,0.036,0.074,0.29,8/14
+H4,Inducement swept in uptrend (APD),503,35.9,52.7,0.032,0.055,0.75,7/14
+H4,"Flipper major reversal zone, sell (FAM -4/-4.5)",36,2.6,55.6,-0.057,-0.019,-0.38,8/13
+H4,"Flipper minor reversal zone, buy (FAM -2/-2.5)",38,2.7,50.0,-0.043,-0.019,-0.3,6/11
+H4,Inducement swept in downtrend (APD),531,37.9,49.0,-0.066,-0.028,-1.59,5/14
+D1,Inducement swept in downtrend (APD),100,7.1,52.0,0.089,0.195,0.98,9/14
+D1,Inducement swept in uptrend (APD),91,6.5,58.2,0.173,0.09,1.81,9/14

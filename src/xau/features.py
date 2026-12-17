@@ -401,6 +401,38 @@ def smc_setups(df: pd.DataFrame, A: pd.Series, ms: pd.DataFrame, liq: pd.DataFra
     return f
 
 
+def flipper(df: pd.DataFrame, A: pd.Series, msi: pd.DataFrame, mss: pd.DataFrame) -> pd.DataFrame:
+    """Flipper's Algorithmic Model (FAM).
+
+    * Flipper reversal zones: a Fib drawn on the last small leg (1 = leg start, 0 = leg end);
+      -2/-2.5 is the minor and -4/-4.5 the major reversal zone. Here the leg is the latest
+      internal swing range, and the extension is how many leg-lengths price is beyond it.
+    * Inducement (APD): in a bullish swing structure the latest internal low is the inducement;
+      once it is swept while the major low holds, price tends to tap the POI and continue.
+    """
+    c, l, h = df["close"], df["low"], df["high"]
+    sh = c + msi["msi_dist_sh"] * A   # latest internal swing high price
+    sl = c - msi["msi_dist_sl"] * A   # latest internal swing low price
+    leg = (sh - sl).where(sh > sl)
+    f = pd.DataFrame(index=df.index)
+    f["fam_ext_up"] = ((c - sh) / leg).where(c > sh, 0).clip(upper=10)
+    f["fam_ext_dn"] = ((sl - c) / leg).where(c < sl, 0).clip(upper=10)
+    hi_ext = ((h - sh) / leg).clip(lower=0)
+    lo_ext = ((sl - l) / leg).clip(lower=0)
+    f["fam_minor_zone_up"] = ((hi_ext >= 2) & (hi_ext <= 2.5)).astype(int)
+    f["fam_major_zone_up"] = ((hi_ext >= 4) & (hi_ext <= 4.5)).astype(int)
+    f["fam_minor_zone_dn"] = ((lo_ext >= 2) & (lo_ext <= 2.5)).astype(int)
+    f["fam_major_zone_dn"] = ((lo_ext >= 4) & (lo_ext <= 4.5)).astype(int)
+    major_sl = c - mss["mss_dist_sl"] * A
+    major_sh = c + mss["mss_dist_sh"] * A
+    prev_sl, prev_sh = sl.shift(), sh.shift()
+    f["idm_swept_bull"] = ((mss["mss_state"] == 1) & (l < prev_sl) & (c > prev_sl) & (l > major_sl)).astype(int)
+    f["idm_swept_bear"] = ((mss["mss_state"] == -1) & (h > prev_sh) & (c < prev_sh) & (h < major_sh)).astype(int)
+    f["idm_bull_recent"] = f["idm_swept_bull"].rolling(6).max()
+    f["idm_bear_recent"] = f["idm_swept_bear"].rolling(6).max()
+    return f
+
+
 # ---------------------------------------------------------------- Wyckoff / volume
 def wyckoff(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
     """Tick volume from Dukascopy is a proxy for activity, not exchange volume."""
@@ -536,6 +568,7 @@ def build(df: pd.DataFrame, m1: pd.DataFrame | None = None, htfs: dict[str, pd.D
         qm_levels(df, A),
         fv, liq,
         smc_setups(df, A, msi, liq, fv),
+        flipper(df, A, msi, mss),
         wyckoff(df, A),
         sessions(df, m1, A),
     ]
@@ -553,7 +586,7 @@ MTF_COLS = ["msi_state", "mss_state", "mss_range_pos", "mss_last_break", "msi_hh
             "qm_sup_dist", "fvg_bull_dist", "fvg_bear_dist", "range20_pos", "ret_1", "ret_3", "ret_12",
             "crt_bull", "crt_bear", "sweep_hi_20", "sweep_lo_20", "engulf_bull", "engulf_bear", "setup_score",
             "csd_bull_recent", "csd_bear_recent", "lit_bull_recent", "lit_bear_recent", "body_ratio",
-            "upper_wick", "lower_wick"]
+            "upper_wick", "lower_wick", "fam_ext_up", "fam_ext_dn", "idm_bull_recent", "idm_bear_recent"]
 
 
 def attach_htf(base: pd.DataFrame, htf_feats: pd.DataFrame, tag: str) -> pd.DataFrame:

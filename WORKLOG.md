@@ -77,3 +77,23 @@
 - **H1**: hướng balanced accuracy 0.510 (barrier) / 0.505 (xu hướng); 9 năm đều trong khoảng 0.47–0.57. Lợi nhuận giả lập vẫn âm sau spread.
   Model nhịp mạnh H1 tốt nhất từ trước tới giờ: AUC 0.731 (chỉ biến động: 0.661); 20% điểm cao nhất có nhịp mạnh 79%, 20% thấp nhất 23%.
 - M15 chờ dữ liệu M1 (đang tải chậm từ 2016).
+
+### Việc làm thêm trong lúc chờ tải M1
+- **Pilot M15** (`scripts/pilot_m15.sh`, dữ liệu M1 đã có: 2012–13 và 2016 → 2019, test 2017–2019):
+  hướng balanced accuracy 0.507 (từng năm 0.508 / 0.495 / 0.518). Lệnh giả lập âm (−0.20R) vì spread lớn so với ATR M15.
+  Model nhịp mạnh M15: AUC 0.773 (chỉ biến động 0.701); 20% điểm cao nhất có nhịp mạnh 89%, 20% thấp nhất 29%.
+  File M15 tạm đã xoá; sẽ train lại khi đủ dữ liệu.
+- **Setup tài liệu + bộ lọc nhịp mạnh** (`src/xau/combo.py`, `reports/combo_backtest.csv`): setup cho hướng, model nhịp mạnh cho
+  thời điểm (chỉ vào khi xác suất nhịp mạnh nằm trên phân vị 70 của giai đoạn trước, tính nhân quả). Có trừ spread 0.35 USD, chia theo năm.
+  - Bộ lọc nâng avg R của đa số setup, nhưng ở D1 các setup mua (vd. hỗ trợ SNR fresh +0.193R, t 2.71) vẫn thua việc mua mọi nến
+    "nóng" (+0.247R): phần lời là do vàng tăng dài hạn.
+  - Setup bán trong ngày nhỉnh hơn mốc "bán mọi nến nóng": H4 CSD giảm +0.122R so với −0.021R, Turtle Soup đỉnh +0.061R; t ≈ 1, chưa có ý nghĩa.
+- **Flipper's Model** (đọc ảnh trang PDF, phần 1–4, 12, 28): FAM = MSNR nâng cao + ICT + Algorithmic Price Delivery + Quarterly Theory.
+  Đã thêm vào `features.flipper()`:
+  - Vùng đảo chiều Flipper: Fib kéo trên con sóng nhỏ cuối, −2/−2.5 là vùng đảo chiều nhỏ, −4/−4.5 là vùng lớn
+    (`fam_ext_up/dn` = giá đã đi bao nhiêu lần độ dài sóng, cờ `fam_minor/major_zone_up/dn`).
+  - Inducement (IDM): trong cấu trúc swing tăng, đáy internal gần nhất bị quét mà đáy swing lớn còn giữ (`idm_swept_bull/bear`, `idm_*_recent`).
+  - Kiểm thử không nhìn trước vẫn đạt. Backtest quy tắc (`reports/flipper_backtest.csv`): không có setup nào ổn định.
+    Tốt nhất là H4 vùng lớn mua (n=22, +0.35R, t 2.1, 9/10 năm dương) nhưng quá ít lệnh và là 1 trong 20 phép thử, nên chưa tin được.
+    IDM trên H1 âm rõ (t −4 đến −5).
+- Tải M1: đã xong 2016–2019; Dukascopy lại đang chặn tạm, script tự chờ rồi chạy tiếp.

@@ -42,6 +42,12 @@ SIGNALS = {  # name: (expression returning a boolean Series, side)
     "Bear engulfing at fresh resistance": (lambda d: (d["engulf_bear"] > 0) & (d["snr_res_dist"] < 0.5), -1),
     "Discount + bullish structure (ICT PD)": (lambda d: (d["mss_range_pos"] < 0.3) & (d["mss_state"] == 1) & (d["crt_bull"] > 0), 1),
     "Premium + bearish structure (ICT PD)": (lambda d: (d["mss_range_pos"] > 0.7) & (d["mss_state"] == -1) & (d["crt_bear"] > 0), -1),
+    "Flipper minor reversal zone, sell (FAM -2/-2.5)": (lambda d: (d["fam_minor_zone_up"] > 0) & (d["upper_wick"] > 0.4), -1),
+    "Flipper minor reversal zone, buy (FAM -2/-2.5)": (lambda d: (d["fam_minor_zone_dn"] > 0) & (d["lower_wick"] > 0.4), 1),
+    "Flipper major reversal zone, sell (FAM -4/-4.5)": (lambda d: d["fam_major_zone_up"] > 0, -1),
+    "Flipper major reversal zone, buy (FAM -4/-4.5)": (lambda d: d["fam_major_zone_dn"] > 0, 1),
+    "Inducement swept in uptrend (APD)": (lambda d: d["idm_swept_bull"] > 0, 1),
+    "Inducement swept in downtrend (APD)": (lambda d: d["idm_swept_bear"] > 0, -1),
 }
 
 
