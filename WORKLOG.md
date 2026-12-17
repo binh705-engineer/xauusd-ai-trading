@@ -48,3 +48,11 @@
   - Tốt nhất trên H4: CHoCH tăng (+0.07R/lệnh, 54% thắng, 9/14 năm dương, t = 1.2) và LIT sweep+CHoCH tăng (+0.06R, 8/14 năm).
   - Các mức SNR/OCL kích hoạt quá dày (~2000 lần/năm trên H2), nên tự thân chúng không phân biệt được.
 - Hướng tiếp theo (v3): bỏ early stopping, dùng số cây cố định và trung bình 5 seed; thử thêm nhãn "xu hướng" (giá trung bình N nến tới so với giá hiện tại); đo kỹ năng bằng balanced accuracy theo hướng (0.5 = không có kỹ năng, đã loại ảnh hưởng của xu hướng tăng dài hạn).
+
+### 16:45 UTC — v3 và model "có nhịp chạy mạnh hay không"
+- v3 (5 seed, 300 cây cố định, không early stopping), nhị phân theo hướng:
+  balanced accuracy H2 0.506 / 0.498, H4 0.493 / 0.507, D1 0.531 / 0.519 (nhãn barrier / nhãn xu hướng). Không có kỹ năng về hướng.
+- Lọc theo khả năng có nhịp mạnh cũng không làm hướng tốt lên (H2/H4 vẫn ~0.50).
+- `src/xau/train_move.py`: dự đoán có chạy ≥ 2.5 ATR trong tầm nhìn hay không. AUC H2 0.619, H4 0.593, D1 0.639,
+  so với 0.58 / 0.56 / 0.57 khi chỉ dùng biến động. Đây là tín hiệu ổn định đầu tiên.
+- Tổng hợp: `reports/RESULTS.md`.
