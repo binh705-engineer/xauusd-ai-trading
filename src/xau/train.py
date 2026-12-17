@@ -29,12 +29,38 @@ PARAMS = dict(
     feature_fraction=0.6, bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0, max_depth=-1,
     verbose=-1, num_threads=8, seed=7,
 )
+PARAMS_REG = dict(  # stronger regularisation for a weak signal
+    objective="multiclass", num_class=3, learning_rate=0.02, num_leaves=15, min_data_in_leaf=400,
+    feature_fraction=0.4, bagging_fraction=0.7, bagging_freq=1, lambda_l2=20.0, max_depth=5,
+    extra_trees=True, min_gain_to_split=0.0, verbose=-1, num_threads=8, seed=7,
+)
 
 
-def feature_cols(df: pd.DataFrame, exclude: list[str] | None = None) -> list[str]:
+REGIME = ("atr_pct", "month", "e_hours_", "n_count")  # let the model memorise eras rather than setups
+
+
+def _is_regime(c: str) -> bool:
+    if c.startswith("m_") and not any(c.endswith(x) for x in ("_d5", "_d20", "_z250")):
+        return True  # raw macro levels (yields, VIX ...) drift over years
+    return any(c.startswith(p) or c.endswith(p) for p in REGIME)
+
+
+def feature_cols(df: pd.DataFrame, exclude: list[str] | None = None, drop_regime: bool = False) -> list[str]:
     ex = set(exclude or [])
     cols = [c for c in df.columns if c not in DROP and not any(c.startswith(p) for p in ex)]
+    if drop_regime:
+        cols = [c for c in cols if not _is_regime(c)]
     return [c for c in cols if pd.api.types.is_numeric_dtype(df[c])]
+
+
+def add_event_flags(df: pd.DataFrame) -> pd.DataFrame:
+    """Turn 'hours to/since event' into bounded flags that do not encode the calendar."""
+    for ev in ("fomc", "nfp"):
+        if f"e_hours_to_{ev}" in df:
+            df[f"ev_{ev}_next24h"] = (df[f"e_hours_to_{ev}"] <= 24).astype(int)
+            df[f"ev_{ev}_last24h"] = (df[f"e_hours_since_{ev}"] <= 24).astype(int)
+            df[f"ev_{ev}_week"] = ((df[f"e_hours_to_{ev}"] <= 120) | (df[f"e_hours_since_{ev}"] <= 24)).astype(int)
+    return df
 
 
 def trade_readout(p: np.ndarray, d: pd.DataFrame, thr: float) -> dict:
@@ -53,14 +79,25 @@ def trade_readout(p: np.ndarray, d: pd.DataFrame, thr: float) -> dict:
             "long_share": float((side[m] == 1).mean())}
 
 
-def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, tag: str = "base") -> dict:
+def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, tag: str = "base",
+        drop_regime: bool = False, reg: bool = False, binary: bool = False, events_only: str | None = None) -> dict:
+    """binary: learn only P(up | a barrier was hit), i.e. trend direction, ignoring flat outcomes.
+    events_only: train and test only on bars where a setup column is non-zero (meta-labelling)."""
     global SETTINGS_TF
     SETTINGS_TF = SETTINGS[tf]
     h = SETTINGS_TF["horizon"]
     df = pd.read_parquet(PROCESSED / f"dataset_{tf}.parquet")
+    df = add_event_flags(df)
     df = df[df["y"].notna()]
-    df = df[df.index.year >= 2012]
-    cols = feature_cols(df, exclude)
+    df = df[df.index.year >= 2013]  # first year only warms up rolling features
+    cols = feature_cols(df, exclude, drop_regime)
+    params = dict(PARAMS_REG if reg else PARAMS)
+    if binary:
+        params.update(objective="binary", metric="binary_logloss")
+        params.pop("num_class", None)
+    if events_only:
+        ev = df[events_only.split("+")].abs().sum(axis=1) > 0
+        df = df[ev]
     years = sorted(y for y in df.index.year.unique() if y >= first_test_year)
     preds, folds, imps = [], [], []
     t0 = time.time()
@@ -69,25 +106,43 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
         train = df[df.index < test.index[0]].iloc[:-h]  # embargo
         cut = int(len(train) * 0.85)
         tr, va = train.iloc[: cut - h], train.iloc[cut:]
-        ytr, yva = (tr["y"].values + 1).astype(int), (va["y"].values + 1).astype(int)
-        m = lgb.train(PARAMS, lgb.Dataset(tr[cols], ytr), num_boost_round=3000,
-                      valid_sets=[lgb.Dataset(va[cols], yva)],
-                      callbacks=[lgb.early_stopping(150, verbose=False)])
+        if binary:
+            tr, va = tr[tr["y"] != 0], va[va["y"] != 0]
+            ytr, yva = (tr["y"].values > 0).astype(int) * 2, (va["y"].values > 0).astype(int) * 2
+        else:
+            ytr, yva = (tr["y"].values + 1).astype(int), (va["y"].values + 1).astype(int)
+        lab = (lambda y: (y > 0).astype(int)) if binary else (lambda y: y)
+        m = lgb.train(params, lgb.Dataset(tr[cols], lab(ytr)), num_boost_round=3000,
+                      valid_sets=[lgb.Dataset(va[cols], lab(yva))],
+                      callbacks=[lgb.early_stopping(200, verbose=False)])
         p = m.predict(test[cols], num_iteration=m.best_iteration)
+        if binary:  # express as [down, flat, up] so the read-outs stay the same
+            p = np.column_stack([1 - p, np.zeros_like(p), p])
         yt = (test["y"].values + 1).astype(int)
         prior = np.bincount(ytr, minlength=3) / len(ytr)
+        prior = np.clip(prior, 1e-6, 1)
+        nf = yt != 1
+        dir_hit = float(((p[nf, 2] > p[nf, 0]) == (yt[nf] == 2)).mean())
+        dir_base = float(max((yt[nf] == 2).mean(), (yt[nf] == 0).mean()))
+        pe = np.clip(p, 1e-6, 1 - 1e-6)
         folds.append({
+            "dir_acc": dir_hit, "dir_acc_majority": dir_base,
+            "dir_logloss": float(-np.mean(np.where(yt[nf] == 2, np.log(pe[nf, 2] / (pe[nf, 2] + pe[nf, 0])),
+                                                   np.log(pe[nf, 0] / (pe[nf, 2] + pe[nf, 0]))))),
+            "dir_logloss_prior": float(-np.mean(np.where(yt[nf] == 2, np.log(prior[2] / (prior[2] + prior[0])),
+                                                         np.log(prior[0] / (prior[2] + prior[0]))))),
             "year": Y, "n": len(test), "iters": m.best_iteration,
             "acc": accuracy_score(yt, p.argmax(1)), "bal_acc": balanced_accuracy_score(yt, p.argmax(1)),
             "f1_macro": f1_score(yt, p.argmax(1), average="macro"),
-            "logloss": log_loss(yt, p, labels=[0, 1, 2]),
+            "logloss": log_loss(yt, pe / pe.sum(1, keepdims=True), labels=[0, 1, 2]),
             "logloss_prior": log_loss(yt, np.tile(prior, (len(yt), 1)), labels=[0, 1, 2]),
             "acc_majority": float((yt == prior.argmax()).mean()),
         })
         preds.append(pd.DataFrame(p, index=test.index, columns=["p_down", "p_flat", "p_up"]))
         imps.append(pd.Series(m.feature_importance("gain"), index=cols, name=Y))
-        print(f"  {tf} {Y}: acc={folds[-1]['acc']:.3f} bal={folds[-1]['bal_acc']:.3f} "
-              f"ll={folds[-1]['logloss']:.4f} vs prior {folds[-1]['logloss_prior']:.4f} it={m.best_iteration}", flush=True)
+        fo = folds[-1]
+        print(f"  {tf} {Y}: dir_acc={fo['dir_acc']:.3f} (majority {fo['dir_acc_majority']:.3f}) "
+              f"dir_ll={fo['dir_logloss']:.4f} vs prior {fo['dir_logloss_prior']:.4f} it={m.best_iteration}", flush=True)
     P = pd.concat(preds)
     D = df.loc[P.index]
     yt = (D["y"].values + 1).astype(int)
@@ -95,12 +150,20 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
     # baseline: follow the current swing-structure state (pure "trend continues")
     st = D["mss_state"].values
     persist_acc = float(((st == 1) & (yt == 2) | (st == -1) & (yt == 0)).sum() / max(1, (st != 0).sum()))
+    nf = yt != 1
+    dir_acc = float(((p[nf, 2] > p[nf, 0]) == (yt[nf] == 2)).mean())
+    up_share_train = float((df["y"] > 0).sum() / max(1, (df["y"] != 0).sum()))
     summary = {
-        "tf": tf, "tag": tag, "n_features": len(cols), "test_years": f"{years[0]}-{years[-1]}", "n_test": len(D),
+        "dir_logloss": float(np.mean([f["dir_logloss"] for f in folds])),
+        "dir_logloss_prior": float(np.mean([f["dir_logloss_prior"] for f in folds])),
+        "tf": tf, "tag": tag, "binary": binary, "reg": reg, "drop_regime": drop_regime, "events_only": events_only,
+        "directional_acc_all": dir_acc,
+        "directional_acc_always_up": float((yt[nf] == 2).mean()),
+        "up_share_all_data": up_share_train, "n_features": len(cols), "test_years": f"{years[0]}-{years[-1]}", "n_test": len(D),
         "label_dist": {str(k): float(v) for k, v in pd.Series(D["y"]).value_counts(normalize=True).sort_index().items()},
         "acc": accuracy_score(yt, p.argmax(1)), "bal_acc": balanced_accuracy_score(yt, p.argmax(1)),
         "f1_macro": f1_score(yt, p.argmax(1), average="macro"),
-        "logloss": log_loss(yt, p, labels=[0, 1, 2]),
+        "logloss": log_loss(yt, np.clip(p, 1e-6, 1) / np.clip(p, 1e-6, 1).sum(1, keepdims=True), labels=[0, 1, 2]),
         "logloss_prior": float(np.mean([f["logloss_prior"] for f in folds])),
         "acc_majority": float(np.mean([f["acc_majority"] for f in folds])),
         "acc_structure_persistence": persist_acc,
@@ -123,7 +186,12 @@ def run(tf: str, first_test_year: int = 2018, exclude: list[str] | None = None, 
     # final model on all data, for live use
     ally = (df["y"].values + 1).astype(int)
     n_it = int(np.median([f["iters"] for f in folds])) or 200
-    final = lgb.train(PARAMS, lgb.Dataset(df[cols], ally), num_boost_round=max(50, n_it))
+    if binary:
+        keep = df["y"] != 0
+        final = lgb.train(params, lgb.Dataset(df.loc[keep, cols], (df.loc[keep, "y"] > 0).astype(int)),
+                          num_boost_round=max(50, n_it))
+    else:
+        final = lgb.train(params, lgb.Dataset(df[cols], ally), num_boost_round=max(50, n_it))
     final.save_model(str(out / "model.txt"))
     summary["top_features"] = imp.head(25).round(1).to_dict()
     (out / "summary.json").write_text(json.dumps(summary, indent=2, default=float))
@@ -136,8 +204,14 @@ if __name__ == "__main__":
     ap.add_argument("--first-test-year", type=int, default=2018)
     ap.add_argument("--exclude", nargs="*", default=[])
     ap.add_argument("--tag", default="base")
+    ap.add_argument("--drop-regime", action="store_true")
+    ap.add_argument("--reg", action="store_true")
+    ap.add_argument("--binary", action="store_true")
+    ap.add_argument("--events-only", default=None)
     a = ap.parse_args()
     for tf in a.tf:  # one model at a time
-        s = run(tf, a.first_test_year, a.exclude, a.tag)
-        print(json.dumps({k: s[k] for k in ("tf", "acc", "bal_acc", "logloss", "logloss_prior", "acc_majority",
-                                            "acc_structure_persistence", "trading")}, indent=1, default=float), flush=True)
+        s = run(tf, a.first_test_year, a.exclude, a.tag, a.drop_regime, a.reg, a.binary, a.events_only)
+        print(json.dumps({k: s[k] for k in ("tf", "tag", "n_test", "directional_acc_all", "directional_acc_always_up",
+                                            "dir_logloss", "dir_logloss_prior",
+                                            "acc", "logloss", "logloss_prior", "acc_structure_persistence",
+                                            "directional_acc_when_confident", "trading")}, indent=1, default=float), flush=True)

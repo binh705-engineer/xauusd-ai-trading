@@ -136,63 +136,139 @@ def structure(df: pd.DataFrame, A: pd.Series, k: int, tag: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- SNR (Malaysian SNR / MSNR key levels)
-def snr_levels(df: pd.DataFrame, A: pd.Series, max_age: int = 300) -> pd.DataFrame:
-    """A-level (resistance): close of a bullish candle followed by a bearish candle.
-    V-level (support): close of a bearish candle followed by a bullish candle.
-    A level is "fresh" until a wick touches it, and removed once a close breaks it.
-    Broken resistance becomes support (and vice versa): the role reversal of MSNR.
+def _level_book(df: pd.DataFrame, A: pd.Series, births: list[tuple[int, float, int]], tag: str,
+                max_age: int = 300) -> pd.DataFrame:
+    """Track horizontal levels the MSNR / SNR-Malaysia way.
+
+    births: (bar index known, price, side) with side +1 = support, -1 = resistance.
+    * fresh: no wick has touched it since it formed (unmitigated)
+    * miss:  the candle after the level formed did not touch it (SNR Malaysia "MISS" confirms the level)
+    * wick rejections: a wick pierced the level but the body closed back on the right side
+    * a body close through the level flips it (resistance -> support = RBS, support -> resistance = SBR)
     """
     o, c, h, l = (df[x].values for x in ("open", "close", "high", "low"))
     a = A.values
     n = len(df)
-    bull = c > o
-    res: list[list] = []  # [price, born, fresh, touches, flipped]
-    sup: list[list] = []
-    cols = {x: np.full(n, np.nan) for x in (
-        "res_dist", "res_fresh", "res_touch", "sup_dist", "sup_fresh", "sup_touch", "n_res_1atr", "n_sup_1atr",
-        "flip_sup_dist", "flip_res_dist")}
+    by_bar: dict[int, list] = {}
+    for i, p, side in births:
+        by_bar.setdefault(i, []).append((p, side))
+    levels: list[dict] = []
+    names = ("res_dist", "res_fresh", "res_miss", "res_rej", "res_touch", "sup_dist", "sup_fresh", "sup_miss",
+             "sup_rej", "sup_touch", "n_near", "flip_res_dist", "flip_sup_dist", "rej_res_now", "rej_sup_now")
+    cols = {x: np.full(n, np.nan) for x in names}
     for i in range(n):
-        # levels formed by the pair (i-1, i) are known at bar i close
-        if i >= 1:
-            if bull[i - 1] and not bull[i]:
-                res.append([c[i - 1], i, True, 0, False])
-            if not bull[i - 1] and bull[i]:
-                sup.append([c[i - 1], i, True, 0, False])
-        # update interactions with bar i (skip the levels just created)
-        new_sup, new_res = [], []
-        for lv in res:
-            if lv[1] == i:
-                new_res.append(lv); continue
-            if c[i] > lv[0]:  # broken -> becomes support
-                new_sup.append([lv[0], i, True, 0, True]); continue
-            if h[i] >= lv[0]:
-                lv[2] = False; lv[3] += 1
-            new_res.append(lv)
-        for lv in sup:
-            if lv[1] == i:
-                new_sup.append(lv); continue
-            if c[i] < lv[0]:
-                new_res.append([lv[0], i, True, 0, True]); continue
-            if l[i] <= lv[0]:
-                lv[2] = False; lv[3] += 1
-            new_sup.append(lv)
-        res = [lv for lv in new_res if i - lv[1] <= max_age]
-        sup = [lv for lv in new_sup if i - lv[1] <= max_age]
-        above = [lv for lv in res if lv[0] >= c[i]]
-        below = [lv for lv in sup if lv[0] <= c[i]]
-        if above:
-            r = min(above, key=lambda v: v[0])
-            cols["res_dist"][i] = (r[0] - c[i]) / a[i]; cols["res_fresh"][i] = r[2]; cols["res_touch"][i] = r[3]
-            cols["n_res_1atr"][i] = sum(1 for v in above if v[0] - c[i] <= a[i])
-            fl = [v[0] for v in above if v[4]]
+        rej_res = rej_sup = 0
+        keep = []
+        for lv in levels:
+            if i - lv["born"] > max_age:
+                continue
+            p = lv["p"]
+            if i == lv["born"] + 1:
+                lv["miss"] = not (l[i] <= p <= h[i])
+            if lv["side"] < 0:  # resistance
+                if c[i] > p:
+                    lv.update(side=1, born=i, fresh=True, touch=0, rej=0, flipped=True, miss=None)
+                elif h[i] >= p:
+                    lv["fresh"] = False; lv["touch"] += 1
+                    if c[i] < p:
+                        lv["rej"] += 1; rej_res = 1
+            else:
+                if c[i] < p:
+                    lv.update(side=-1, born=i, fresh=True, touch=0, rej=0, flipped=True, miss=None)
+                elif l[i] <= p:
+                    lv["fresh"] = False; lv["touch"] += 1
+                    if c[i] > p:
+                        lv["rej"] += 1; rej_sup = 1
+            keep.append(lv)
+        levels = keep
+        for p, side in by_bar.get(i, []):
+            levels.append(dict(p=p, side=side, born=i, fresh=True, touch=0, rej=0, flipped=False, miss=None))
+        cols["rej_res_now"][i] = rej_res
+        cols["rej_sup_now"][i] = rej_sup
+        res = [lv for lv in levels if lv["side"] < 0 and lv["p"] >= c[i]]
+        sup = [lv for lv in levels if lv["side"] > 0 and lv["p"] <= c[i]]
+        if res:
+            r = min(res, key=lambda v: v["p"])
+            cols["res_dist"][i] = (r["p"] - c[i]) / a[i]; cols["res_fresh"][i] = r["fresh"]
+            cols["res_miss"][i] = np.nan if r["miss"] is None else r["miss"]
+            cols["res_rej"][i] = r["rej"]; cols["res_touch"][i] = r["touch"]
+            fl = [v["p"] for v in res if v["flipped"]]
             cols["flip_res_dist"][i] = (min(fl) - c[i]) / a[i] if fl else np.nan
-        if below:
-            s = max(below, key=lambda v: v[0])
-            cols["sup_dist"][i] = (c[i] - s[0]) / a[i]; cols["sup_fresh"][i] = s[2]; cols["sup_touch"][i] = s[3]
-            cols["n_sup_1atr"][i] = sum(1 for v in below if c[i] - v[0] <= a[i])
-            fl = [v[0] for v in below if v[4]]
+        if sup:
+            s_ = max(sup, key=lambda v: v["p"])
+            cols["sup_dist"][i] = (c[i] - s_["p"]) / a[i]; cols["sup_fresh"][i] = s_["fresh"]
+            cols["sup_miss"][i] = np.nan if s_["miss"] is None else s_["miss"]
+            cols["sup_rej"][i] = s_["rej"]; cols["sup_touch"][i] = s_["touch"]
+            fl = [v["p"] for v in sup if v["flipped"]]
             cols["flip_sup_dist"][i] = (c[i] - max(fl)) / a[i] if fl else np.nan
-    return pd.DataFrame({f"snr_{k}": v for k, v in cols.items()}, index=df.index)
+        cols["n_near"][i] = sum(1 for v in levels if abs(v["p"] - c[i]) <= a[i])
+    return pd.DataFrame({f"{tag}_{k}": v for k, v in cols.items()}, index=df.index)
+
+
+def snr_levels(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
+    """Classic SNR (SNR Malaysia, MSNR key levels, Alchemist SnR):
+    A-level (resistance) = close of a bullish candle followed by a bearish candle,
+    V-level (support) = close of a bearish candle followed by a bullish candle."""
+    o, c = df["open"].values, df["close"].values
+    bull = c > o
+    births = []
+    for i in range(1, len(df)):
+        if bull[i - 1] and not bull[i]:
+            births.append((i, c[i - 1], -1))
+        elif not bull[i - 1] and bull[i]:
+            births.append((i, c[i - 1], 1))
+    return _level_book(df, A, births, "snr")
+
+
+def ocl_levels(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
+    """OCL / GAP SNR (MSNR key levels, SNR Malaysia): two candles of the same colour;
+    the level is the junction close(1st) / open(2nd). Two bearish candles give a
+    resistance (sell) level, two bullish candles a support (buy) level."""
+    o, c = df["open"].values, df["close"].values
+    births = []
+    for i in range(1, len(df)):
+        if c[i - 1] < o[i - 1] and c[i] < o[i]:
+            births.append((i, (c[i - 1] + o[i]) / 2, -1))
+        elif c[i - 1] > o[i - 1] and c[i] > o[i]:
+            births.append((i, (c[i - 1] + o[i]) / 2, 1))
+    return _level_book(df, A, births, "ocl")
+
+
+def qm_levels(df: pd.DataFrame, A: pd.Series, k: int = 3) -> pd.DataFrame:
+    """Quasimodo (QML) from the swing sequence (MSNR, SNR Malaysia, Alchemist):
+    bearish QM: high H, low L, higher high HH, then a lower low LL that breaks L;
+    the QM level is H (left shoulder) and acts as resistance.
+    Bullish QM mirrors it: L, H, LL, then HH that breaks H; level = L."""
+    h, l = df["high"].values, df["low"].values
+    n = len(df)
+    pivots: list[tuple[int, int, float]] = []  # (bar, +1 high / -1 low, price)
+    births = []
+    for i in range(n):
+        j = i - k
+        if j - k < 0:
+            continue
+        wh, wl = h[j - k:j + k + 1], l[j - k:j + k + 1]
+        if h[j] == wh.max():
+            pivots.append((j, 1, h[j]))
+        if l[j] == wl.min():
+            pivots.append((j, -1, l[j]))
+        # alternate highs/lows: keep the most extreme of consecutive same-type pivots
+        alt: list[tuple[int, int, float]] = []
+        for pv in pivots[-12:]:
+            if alt and alt[-1][1] == pv[1]:
+                if (pv[1] == 1 and pv[2] >= alt[-1][2]) or (pv[1] == -1 and pv[2] <= alt[-1][2]):
+                    alt[-1] = pv
+            else:
+                alt.append(pv)
+        if len(alt) >= 4 and alt[-1][0] == j:
+            a1, a2, a3, a4 = alt[-4:]
+            if a1[1] == 1 and a3[1] == 1 and a3[2] > a1[2] and a4[2] < a2[2]:
+                births.append((i, a1[2], -1))
+            if a1[1] == -1 and a3[1] == -1 and a3[2] < a1[2] and a4[2] > a2[2]:
+                births.append((i, a1[2], 1))
+    out = _level_book(df, A, births, "qm", max_age=200)
+    return out[[c for c in out.columns if c in ("qm_res_dist", "qm_sup_dist", "qm_res_fresh", "qm_sup_fresh",
+                                                "qm_rej_res_now", "qm_rej_sup_now")]]
 
 
 # ---------------------------------------------------------------- ICT: FVG, liquidity sweeps, CRT, turtle soup
@@ -269,6 +345,53 @@ def liquidity(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
     return f
 
 
+def smc_setups(df: pd.DataFrame, A: pd.Series, ms: pd.DataFrame, liq: pd.DataFrame, fv: pd.DataFrame) -> pd.DataFrame:
+    """Setups that combine several confirmations, as the documents teach them.
+
+    * CSD (CRT & TS guide): after a run of >= 2 bearish candles, a close above the
+      open of that run's first candle (= closing above the last order block); mirror for bearish.
+    * LIT / Power of Liquidity: liquidity sweep, then CHoCH in the other direction within 10 bars.
+    * Lotus MMXM / ICT: sweep -> displacement -> FVG in the new direction.
+    """
+    o, c = df["open"].values, df["close"].values
+    n = len(df)
+    csd_bull = np.zeros(n); csd_bear = np.zeros(n)
+    ob_bull = np.full(n, np.nan); ob_bear = np.full(n, np.nan)  # last order block level
+    run_start, run_dir = None, 0
+    last_ob_bull = last_ob_bear = np.nan
+    for i in range(n):
+        d = 1 if c[i] > o[i] else (-1 if c[i] < o[i] else 0)
+        if run_dir == -1 and run_start is not None and i - run_start >= 2 and c[i] > o[run_start]:
+            csd_bull[i] = 1; last_ob_bull = o[run_start]
+        if run_dir == 1 and run_start is not None and i - run_start >= 2 and c[i] < o[run_start]:
+            csd_bear[i] = 1; last_ob_bear = o[run_start]
+        if d != run_dir:
+            run_dir, run_start = d, i
+        ob_bull[i], ob_bear[i] = last_ob_bull, last_ob_bear
+    f = pd.DataFrame(index=df.index)
+    f["csd_bull"], f["csd_bear"] = csd_bull, csd_bear
+    f["csd_bull_recent"] = f["csd_bull"].rolling(6).max()
+    f["csd_bear_recent"] = f["csd_bear"].rolling(6).max()
+    f["ob_bull_dist"] = (df["close"] - ob_bull) / A
+    f["ob_bear_dist"] = (ob_bear - df["close"]) / A
+    choch_up = (ms["msi_last_break"] == 2) & (ms["msi_since_break"] == 0)
+    choch_dn = (ms["msi_last_break"] == -2) & (ms["msi_since_break"] == 0)
+    sw_lo = liq["sweep_lo_20"].rolling(10).max().fillna(0) > 0
+    sw_hi = liq["sweep_hi_20"].rolling(10).max().fillna(0) > 0
+    f["lit_bull"] = (choch_up & sw_lo).astype(int)
+    f["lit_bear"] = (choch_dn & sw_hi).astype(int)
+    f["lit_bull_recent"] = f["lit_bull"].rolling(6).max()
+    f["lit_bear_recent"] = f["lit_bear"].rolling(6).max()
+    disp = df["close"] - df["open"]
+    f["mmxm_bull"] = (sw_lo & (fv["fvg_new_bull"] > 0) & (disp > A)).astype(int).rolling(6).max()
+    f["mmxm_bear"] = (sw_hi & (fv["fvg_new_bear"] > 0) & (-disp > A)).astype(int).rolling(6).max()
+    # net "story" score: bullish signals minus bearish ones over the last few bars
+    bull = f[["csd_bull_recent", "lit_bull_recent", "mmxm_bull"]].sum(axis=1) + liq["sweep_lo_20_recent"] + liq["crt_bull"]
+    bear = f[["csd_bear_recent", "lit_bear_recent", "mmxm_bear"]].sum(axis=1) + liq["sweep_hi_20_recent"] + liq["crt_bear"]
+    f["setup_score"] = bull - bear
+    return f
+
+
 # ---------------------------------------------------------------- Wyckoff / volume
 def wyckoff(df: pd.DataFrame, A: pd.Series) -> pd.DataFrame:
     """Tick volume from Dukascopy is a proxy for activity, not exchange volume."""
@@ -326,6 +449,15 @@ def sessions(df: pd.DataFrame, m1: pd.DataFrame | None, A: pd.Series) -> pd.Data
     f["ny_hour"] = ct.dt.hour
     f["dow"] = ct.dt.dayofweek
     f["month"] = ct.dt.month
+    # ICT killzones / Silver Bullet windows (bar overlaps 3-4, 10-11 or 14-15 NY)
+    ot = df.index.tz_convert("America/New_York")
+    span_h = ((df["close_time"] - df.index.to_series()).dt.total_seconds() / 3600).values
+    hrs = ot.hour.values
+    def _covers(hh):
+        return ((hh - hrs) % 24 < np.maximum(span_h, 1)).astype(int)
+    f["kz_silver_bullet"] = np.maximum.reduce([_covers(3), _covers(10), _covers(14)]) if (span_h <= 12).all() else 0
+    f["kz_london"] = _covers(2) if (span_h <= 12).all() else 0
+    f["kz_ny"] = _covers(8) if (span_h <= 12).all() else 0
     # Quarterly theory: 6h quarters of the trading day starting 18:00 NY
     f["day_quarter"] = ((ct.dt.hour - 18) % 24) // 6
     if m1 is not None:
@@ -371,19 +503,30 @@ def period_levels(df: pd.DataFrame, htf: pd.DataFrame, A: pd.Series, tag: str) -
     f[f"{tag}_swept_phi"] = (run_hi > j["p_hi"]).astype(int)
     f[f"{tag}_swept_plo"] = (run_lo < j["p_lo"]).astype(int)
     f[f"{tag}_sofar_range"] = (run_hi - run_lo) / A
+    # CRT on the higher-timeframe candle in progress (CRT & TS guide: "to determine the HTF
+    # bias, look whether the HTF candle has been turtle-souped"): swept the previous
+    # candle's low (high) and price is back inside its range
+    inside = (c > j["p_lo"]) & (c < j["p_hi"])
+    f[f"{tag}_crt_bull_live"] = ((run_lo < j["p_lo"]) & inside).astype(int)
+    f[f"{tag}_crt_bear_live"] = ((run_hi > j["p_hi"]) & inside).astype(int)
+    f[f"{tag}_prev_range_pos"] = (c - j["p_lo"]) / (j["p_hi"] - j["p_lo"] + EPS)
     return f
 
 
 # ---------------------------------------------------------------- assembly
 def build(df: pd.DataFrame, m1: pd.DataFrame | None = None, htfs: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
     A = atr(df, 14)
+    msi = structure(df, A, 2, "i")   # internal structure
+    mss = structure(df, A, 5, "s")   # swing structure
+    fv = fvg(df, A)
+    liq = liquidity(df, A)
     parts = [
-        basic(df, A),
-        structure(df, A, 2, "i"),   # internal structure
-        structure(df, A, 5, "s"),   # swing structure
+        basic(df, A), msi, mss,
         snr_levels(df, A),
-        fvg(df, A),
-        liquidity(df, A),
+        ocl_levels(df, A),
+        qm_levels(df, A),
+        fv, liq,
+        smc_setups(df, A, msi, liq, fv),
         wyckoff(df, A),
         sessions(df, m1, A),
     ]
@@ -396,8 +539,12 @@ def build(df: pd.DataFrame, m1: pd.DataFrame | None = None, htfs: dict[str, pd.D
 
 
 MTF_COLS = ["msi_state", "mss_state", "mss_range_pos", "mss_last_break", "msi_hh_hl", "rsi14", "ema20_dist",
-            "ema50_dist", "ema200_dist", "adx14", "di_diff", "snr_res_dist", "snr_sup_dist", "fvg_bull_dist",
-            "fvg_bear_dist", "range20_pos", "ret_3", "ret_12"]
+            "ema50_dist", "ema200_dist", "adx14", "di_diff", "snr_res_dist", "snr_sup_dist", "snr_res_fresh",
+            "snr_sup_fresh", "snr_rej_res_now", "snr_rej_sup_now", "ocl_res_dist", "ocl_sup_dist", "qm_res_dist",
+            "qm_sup_dist", "fvg_bull_dist", "fvg_bear_dist", "range20_pos", "ret_1", "ret_3", "ret_12",
+            "crt_bull", "crt_bear", "sweep_hi_20", "sweep_lo_20", "engulf_bull", "engulf_bear", "setup_score",
+            "csd_bull_recent", "csd_bear_recent", "lit_bull_recent", "lit_bear_recent", "body_ratio",
+            "upper_wick", "lower_wick"]
 
 
 def attach_htf(base: pd.DataFrame, htf_feats: pd.DataFrame, tag: str) -> pd.DataFrame:

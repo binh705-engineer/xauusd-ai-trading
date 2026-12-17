@@ -27,15 +27,21 @@ Nến được dựng theo chuẩn MT5: ngày giao dịch bắt đầu 17:00 New
 | CRT & TS Guide | Nến quét high/low của nến trước rồi đóng lại trong range | `crt_bull`, `crt_bear`, `inside_bar` |
 | Wyckoff 2.0 | Tích luỹ/phân phối, spring/upthrust, effort vs result, volume profile, VWAP | `wyckoff()`: relative volume, effort/result, VWAP 20/50, POC 100 nến, độ nén range, spring/upthrust, up-volume vs down-volume |
 | Quarterly Theory, Silver Bullet, Lotus (phiên NY) | Thời gian quyết định: phiên Á tích luỹ rồi London/NY mở rộng; true open | `sessions()`: giờ New York, quý của ngày, range phiên Á, giá so với range phiên Á; `period_levels()`: đỉnh/đáy/đóng cửa ngày và tuần trước, true open ngày/tuần, đã quét đỉnh/đáy hôm trước chưa |
+| MSNR Key Levels (S Fx 1075), SNR Malaysia | Mức fresh/unfresh, MISS xác nhận mức, chạm bằng râu (từ chối) mới hợp lệ, SBR/RBS khi thân nến phá, QML, OCL/GAP | `_level_book()`: mỗi mức có fresh, miss, số lần râu từ chối, đổi vai khi đóng cửa xuyên qua; `ocl_levels()`: mức giữa hai nến cùng màu; `qm_levels()`: Quasimodo từ chuỗi swing H-L-HH-LL |
+| CRT & TS Guide (Legacy Trading) | Nến khung lớn bị turtle soup cho biết bias; CSD = đóng cửa vượt order block cuối; PO3 (AMD) | `{d1,w1}_crt_bull_live/bear_live`: nến D1/W1 đang chạy đã quét đáy/đỉnh nến trước và quay lại trong range; `csd_bull/bear`, `ob_bull/bear_dist` |
+| LIT / Power of Liquidity | Quét thanh khoản rồi CHoCH, xác nhận bằng OB, vào theo hướng đảo chiều | `lit_bull/bear`: sweep 20 nến rồi CHoCH ngược chiều trong 10 nến |
+| ICT Silver Bullet | FVG hình thành trong khung 10–11 giờ New York (và 3–4, 14–15) | `kz_silver_bullet`, `kz_london`, `kz_ny` |
+| Lotus MMXM | Sweep → displacement → FVG | `mmxm_bull/bear` |
 | Alchemist (storyline đa khung) | Bias từ D/W/M, vào lệnh ở khung nhỏ | `attach_htf()`: gắn trạng thái cấu trúc, RSI, EMA, SNR, FVG của H4/D1/W1 (chỉ nến khung lớn đã đóng) |
 | Best Loser Wins, 5P Stoploss | Quản trị rủi ro, chấp nhận thua nhỏ | Đánh giá theo R: barrier 1.5 ATR, có trừ spread |
 
 Mọi khoảng cách được đo bằng ATR để so sánh được giữa các năm và mức giá.
 
-### Tài liệu chưa dùng được
-Một số PDF là ảnh scan, không trích được chữ (ví dụ CRT & TS Guide, LIT,
-MSNR Key Levels); với các tài liệu này mình dùng kiến thức chuẩn về phương pháp
-tương ứng. Các file rất lớn (Alchemist V2 136 MB, Elliott 73 MB) chưa đọc hết.
+### Cách đọc tài liệu
+PDF có chữ được trích bằng pdftotext. PDF dạng ảnh (CRT & TS, LIT, MSNR Key Levels,
+Silver Bullet, Turtle Soup...) được dựng thành ảnh trang và đọc trực tiếp.
+Các file rất lớn (Flipper's Model 383 MB, Alchemist V2 136 MB, Elliott 73 MB) mới đọc
+một phần; các bản trùng nhau (Secret of 411, isc.10, SNR Malaysia) chỉ đọc một bản.
 
 ## 3. Nhãn xu hướng (triple barrier)
 

@@ -109,8 +109,10 @@ def nfp_dates(start=2011, end=2027) -> pd.Series:
     return pd.Series(t.dt.tz_convert("UTC"), name="nfp")
 
 
-def fetch_gdelt(query: str = '"gold price" OR "gold prices" OR "price of gold"', start: int = 2017) -> pd.DataFrame:
+def fetch_gdelt(query: str = '("gold price" OR "gold prices" OR "price of gold")', start: int = 2017) -> pd.DataFrame:
     rows = []
+    cache = MACRO / "gdelt_chunks"
+    cache.mkdir(exist_ok=True)
     today = dt.date.today()
     for y in range(start, today.year + 1):
         for half in (0, 1):
@@ -121,11 +123,16 @@ def fetch_gdelt(query: str = '"gold price" OR "gold prices" OR "price of gold"',
             for mode in ("timelinetone", "timelinevolraw"):
                 url = ("https://api.gdeltproject.org/api/v2/doc/doc?query=" + requests.utils.quote(query) +
                        f"&mode={mode}&format=csv&startdatetime={a:%Y%m%d}000000&enddatetime={b:%Y%m%d}000000")
-                txt = _get(url, pause=6.0)
+                cf = cache / f"{mode}_{a:%Y%m}.csv"
+                if cf.exists() and b <= today:
+                    txt = cf.read_text()
+                else:
+                    txt = _get(url, tries=12, pause=20.0)
+                    cf.write_text(txt)
+                    time.sleep(12)
                 df = pd.read_csv(io.StringIO(txt.lstrip("﻿")))
                 df["mode"] = mode
                 rows.append(df)
-                time.sleep(6)
     df = pd.concat(rows)
     df["Date"] = pd.to_datetime(df["Date"])
     tone = df[(df["mode"] == "timelinetone")].groupby("Date")["Value"].mean().rename("news_tone")
@@ -191,6 +198,11 @@ def macro_features(close_time: pd.Series) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    print("fred", fetch_fred().shape, flush=True)
-    print("fomc", len(fetch_fomc()), flush=True)
-    print("gdelt", fetch_gdelt().shape, flush=True)
+    import sys
+    what = sys.argv[1:] or ["fred", "fomc", "gdelt"]
+    if "fred" in what:
+        print("fred", fetch_fred().shape, flush=True)
+    if "fomc" in what:
+        print("fomc", len(fetch_fomc()), flush=True)
+    if "gdelt" in what:
+        print("gdelt", fetch_gdelt().shape, flush=True)
