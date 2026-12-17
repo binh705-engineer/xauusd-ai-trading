@@ -12,15 +12,21 @@ from .bars import build_all, load
 from .macro import macro_features
 from .paths import PROCESSED
 
-HTF_OF = {"H2": ["H4", "D1", "W1"], "H4": ["D1", "W1"], "D1": ["W1"]}
+HTF_OF = {"M15": ["H1", "H4", "D1"], "H1": ["H4", "D1", "W1"], "H2": ["H4", "D1", "W1"], "H4": ["D1", "W1"],
+          "D1": ["W1"]}
+INTRADAY = ("M15", "H1", "H2", "H4")
 
 
 def build(tf: str, m1: pd.DataFrame | None = None, use_macro: bool = True) -> pd.DataFrame:
-    bars = {t: load(t) for t in ["H2", "H4", "D1", "W1"]}
+    if tf == "M15" and not (PROCESSED / "XAUUSD_M15.parquet").exists():
+        from .bars import resample
+        from .dukascopy import load_m1
+        resample(load_m1(), "M15").to_parquet(PROCESSED / "XAUUSD_M15.parquet")
+    bars = {t: load(t) for t in sorted({tf, *HTF_OF[tf], "D1", "W1"})}
     levels = {t.lower(): bars[t] for t in ("D1", "W1") if t != tf}
     feats = {}
     for t in [tf] + HTF_OF[tf]:
-        intraday = t in ("H2", "H4")
+        intraday = t in INTRADAY
         lv = {k: v for k, v in levels.items() if k != t.lower() and (intraday or k == "w1")}
         if t == "W1":
             lv = {}
@@ -30,7 +36,7 @@ def build(tf: str, m1: pd.DataFrame | None = None, use_macro: bool = True) -> pd
     for t in HTF_OF[tf]:
         X = F.attach_htf(X, feats[t], t.lower())
     m15p = PROCESSED / "m15_features.parquet"
-    if m15p.exists():
+    if m15p.exists() and tf != "M15":
         from .ltf import attach
         X = attach(X, pd.read_parquet(m15p))
     if use_macro:

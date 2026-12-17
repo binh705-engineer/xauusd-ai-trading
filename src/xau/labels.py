@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 
 SETTINGS = {  # horizon in bars, barrier in ATR
+    "M15": dict(horizon=16, mult=1.5),  # about four hours
+    "H1": dict(horizon=12, mult=1.5),   # about half a day
     "H2": dict(horizon=12, mult=1.5),   # about one trading day
     "H4": dict(horizon=12, mult=1.5),   # about two trading days
     "D1": dict(horizon=10, mult=1.5),   # about two weeks

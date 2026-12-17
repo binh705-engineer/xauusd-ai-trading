@@ -70,3 +70,10 @@
   kiểm tra ngoài mẫu. Thứ tiếp theo đáng thử là xác nhận ở khung nhỏ (LTF CHoCH trong POI khung lớn, đúng mô hình vào lệnh
   của tài liệu), cần dữ liệu M1/M15. Đang tải M1 rất chậm (1 request mỗi 3 giây) để không bị Dukascopy chặn; Dukascopy đang
   chặn tạm, script tự chờ.
+
+### 18:00 UTC — thêm khung H1 và M15 (Bình yêu cầu)
+- `labels.SETTINGS`: H1 tầm nhìn 12 nến, M15 tầm nhìn 16 nến (~4 giờ), barrier 1.5 ATR. Khung lớn dùng kèm: H1 → H4/D1/W1, M15 → H1/H4/D1.
+- `scripts/train_tf.sh <TF>`: dựng dataset rồi train lần lượt (hướng nhãn barrier, hướng nhãn xu hướng, model nhịp mạnh).
+- **H1**: hướng balanced accuracy 0.510 (barrier) / 0.505 (xu hướng); 9 năm đều trong khoảng 0.47–0.57. Lợi nhuận giả lập vẫn âm sau spread.
+  Model nhịp mạnh H1 tốt nhất từ trước tới giờ: AUC 0.731 (chỉ biến động: 0.661); 20% điểm cao nhất có nhịp mạnh 79%, 20% thấp nhất 23%.
+- M15 chờ dữ liệu M1 (đang tải chậm từ 2016).
