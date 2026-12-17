@@ -1,0 +1,3 @@
+XAUUSD: 4284 days to fetch (2012-01-01 -> 2026-12-16)
+  skip 2013-04-03: failed https://datafeed.dukascopy.com/datafeed/XAUUSD/2013/03/03/BID_candles_min_1.bi5
+  skip 2013-03-24: failed https://datafeed.dukascopy.com/datafeed/XAUUSD/2013/02/24/BID_candles_min_1.bi5
