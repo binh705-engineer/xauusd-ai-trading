@@ -26,7 +26,7 @@ def resample(m1: pd.DataFrame, tf: str) -> pd.DataFrame:
     else:
         g = shifted.resample(rule, label="left", closed="left")
     bars = g.agg(AGG)
-    bars["n_min"] = g["close"].count()
+    bars["n_min"] = g["minutes"].sum() if "minutes" in m1 else g["close"].count()
     bars = bars.dropna(subset=["open"])
     # drop stub bars (e.g. a few minutes of data on a holiday)
     min_minutes = {"H1": 20, "H2": 40, "H4": 60, "D1": 240, "W1": 1000}[tf]
@@ -57,9 +57,9 @@ def load(tf: str) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    from .dukascopy import load_m1
+    from .dukascopy import load_h1
 
-    m1 = load_m1()
-    m1.to_parquet(PROCESSED / "XAUUSD_M1.parquet")
-    print("M1", len(m1))
-    build_all(m1)
+    base = load_h1()
+    base.to_parquet(PROCESSED / "XAUUSD_base.parquet")
+    print("base H1", len(base))
+    build_all(base)

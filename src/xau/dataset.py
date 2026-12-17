@@ -44,12 +44,12 @@ if __name__ == "__main__":
     a = ap.parse_args()
     m1 = None
     if a.rebuild_bars or not (PROCESSED / "XAUUSD_H2.parquet").exists():
-        from .dukascopy import load_m1
-        m1 = load_m1()
-        m1.to_parquet(PROCESSED / "XAUUSD_M1.parquet")
+        from .dukascopy import load_h1
+        m1 = load_h1()  # hourly base data (Dukascopy rate-limits minute files)
+        m1.to_parquet(PROCESSED / "XAUUSD_base.parquet")
         build_all(m1)
     if m1 is None:
-        m1 = pd.read_parquet(PROCESSED / "XAUUSD_M1.parquet")
+        m1 = pd.read_parquet(PROCESSED / "XAUUSD_base.parquet")
     for tf in a.tf:
         d = build(tf, m1)
         print(tf, d.shape, d.index.min(), d.index.max(), flush=True)
