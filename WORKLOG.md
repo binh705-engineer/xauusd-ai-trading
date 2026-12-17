@@ -97,3 +97,7 @@
     Tốt nhất là H4 vùng lớn mua (n=22, +0.35R, t 2.1, 9/10 năm dương) nhưng quá ít lệnh và là 1 trong 20 phép thử, nên chưa tin được.
     IDM trên H1 âm rõ (t −4 đến −5).
 - Tải M1: đã xong 2016–2019; Dukascopy lại đang chặn tạm, script tự chờ rồi chạy tiếp.
+
+### 19:45 UTC — phiên bị ngắt, chạy lại
+- Các tiến trình nền dừng khi phiên trước tắt. Đã chạy lại bằng nohup: tải M1 (đang ở giữa 2021, 2016–2020 đã đủ) và vòng thử lại GDELT.
+- Khi M1 xong: train M15 đầy đủ, sau đó vòng 5 cho H1/H2/H4/D1, lần lượt từng model.
