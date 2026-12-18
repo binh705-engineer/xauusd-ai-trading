@@ -1,11 +1,11 @@
 # Model nhịp mạnh: trạng thái hiện tại
 
-Tạo lúc 2026-12-18 04:22 UTC, dữ liệu đến 2026-12-18 04:00 UTC (Dukascopy có dữ liệu đến hết hôm qua). Model chỉ báo **có sắp chạy mạnh hay không**, không báo hướng.
+Tạo lúc 2026-12-18 05:17 UTC, dữ liệu đến 2026-12-18 05:00 UTC (Dukascopy có dữ liệu đến hết hôm qua). Model chỉ báo **có sắp chạy mạnh hay không**, không báo hướng.
 
 | khung | nến đóng lúc (UTC) | xác suất nhịp mạnh | xếp hạng so với gần đây | trạng thái | tỉ lệ có nhịp mạnh (lịch sử nhóm này) | biên độ thuận điển hình (ATR) | giá đóng | ATR (USD) | nhịp mạnh = đi ≥ (USD) | tầm nhìn |
 |---|---|---|---|---|---|---|---|---|---|---|
-| M15 | 2026-12-18 04:00 | 0.53 | 32% | bình thường | 51% | 2.54 | 3677.43 | 7.27 | 18.2 | 16 nến (~4 giờ) |
-| H1 | 2026-12-18 04:00 | 0.62 | 67% | bình thường | 61% | 2.86 | 3677.43 | 15.74 | 39.3 | 12 nến (~12 giờ) |
+| M15 | 2026-12-18 05:00 | 0.79 | 84% | NÓNG | 82% | 3.95 | 3672.66 | 6.62 | 16.5 | 16 nến (~4 giờ) |
+| H1 | 2026-12-18 05:00 | 0.78 | 98% | NÓNG | 82% | 3.94 | 3672.66 | 15.2 | 38.0 | 12 nến (~12 giờ) |
 | H2 | 2026-12-18 04:00 | 0.63 | 84% | NÓNG | 63% | 2.97 | 3677.43 | 22.44 | 56.1 | 12 nến (~1 ngày) |
 | H4 | 2026-12-18 02:00 | 0.6 | 69% | bình thường | 58% | 2.74 | 3704.72 | 33.87 | 84.7 | 12 nến (~2 ngày) |
 | D1 | 2026-12-17 22:00 | 0.38 | 21% | bình thường | 39% | 2.23 | 3693.36 | 101.87 | 254.7 | 10 nến (~2 tuần) |

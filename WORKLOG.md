@@ -171,3 +171,10 @@
 - Lấy dữ liệu trong ngày: `dukascopy.fetch_hour_m1/recent_m1` dựng nến M1 từ file tick theo giờ (file M1 theo ngày chỉ có sau khi hết ngày).
 - `src/xau/signals.py` + `scripts/signal_loop.sh` (đang chạy nền, mỗi giờ phút thứ 3): cập nhật dữ liệu, ghi `reports/signals.md`
   (xu hướng, trạng thái nóng/lặng, lệnh đang mở với giá vào/SL/TP), lệnh mới thêm vào `reports/signals_log.csv` và hiện thông báo trên máy.
+
+### 05:40 UTC 18/12 — indicator TradingView (Bình đồng ý)
+- `tradingview/xau_trend_system.pine` (Pine v6) + `tradingview/HUONG_DAN.md`: cùng quy tắc với `signals.py` (cấu trúc fractal 5 + EMA50 khung D1/W1,
+  BOS/CHoCH fractal 2, SL 3 ATR Wilder, TP 2R, giữ tối đa 48/36/30/20 nến, mỗi lúc 1 lệnh), vẽ vào/SL/TP, alert() có giá, bảng thống kê.
+- Không có bộ lọc lặng của model. Đã thử thay bằng quy tắc đơn giản (ATR14/ATR100, giờ NY): không cải thiện, nên bỏ.
+- Mô phỏng cách TradingView lấy nến D1 đã đóng (`[1]` + lookahead): H4 290 lệnh +0.209R (Python 291, +0.213R), H1 y hệt.
+- Chưa biên dịch thử trên TradingView được (cần Bình duyệt mở trang trong trình duyệt); nhờ Bình dán thử và gửi lỗi nếu có.
