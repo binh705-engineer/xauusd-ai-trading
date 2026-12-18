@@ -21,3 +21,4 @@ backups/
 !models/*.parquet
 !logs/.gitkeep
 !seed/**/*.parquet
+logs/*.lock
