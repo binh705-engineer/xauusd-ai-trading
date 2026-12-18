@@ -148,3 +148,14 @@
   H1 +0.096 so với +0.051, H4 +0.12 so với +0.11, D1 +0.49 so với +0.38. Phần lớn "lợi thế" là do SL rộng + xu hướng tăng của vàng, không phải do chọn setup.
 - Phát hiện dùng được (`reports/rr2_by_stop_width.csv`): với lệnh 1:2, SL hẹp (< 1 ATR) lỗ ở mọi khung, cả mua lẫn bán
   (H1 −0.16R/−0.20R, M15 −0.32R); SL 2–3 ATR tốt hơn rõ. Spread + nhiễu ăn mất lệnh SL hẹp.
+
+### 04:30 UTC 18/12 — hệ thống lệnh 1:2 theo xu hướng (Bình: "cứ làm theo cách bạn, miễn sao tốt")
+- `src/xau/trend_rules.py`, `reports/trend_rules_grid.csv`: 90 biến thể mỗi khung (5 cách xác định xu hướng × 6 điểm vào × SL 1.5/2/3 ATR),
+  mỗi lúc 1 lệnh, TP = 2 × SL, có spread. Chọn trên 2013–2017, kiểm tra trên 2018–2026.
+  - D1/H4/H2 phần lớn biến thể dương ngoài mẫu (D1 99%, H4 92%, H2 98%) nhưng chủ yếu nhờ lệnh mua. H1 gần hoà.
+  - Bộ lọc xu hướng có giá trị thật: lệnh mua có lọc +0.32R so với luôn mua +0.20R; lệnh bán có lọc +0.03R so với luôn bán −0.105R (H4).
+- Hệ thống chọn (`src/xau/system_h4.py`): H4, hướng = cấu trúc D1 và EMA50 D1 đồng thuận, vào khi H4 có BOS/CHoCH internal cùng hướng,
+  SL 3 ATR, TP 6 ATR, giữ tối đa 30 nến. 2018–2026: 291 lệnh (~32/năm), +0.21R/lệnh, t 3.2, tổng +62R, sụt tối đa 6.8R, 8/9 năm dương.
+  Luôn mua ở cùng điểm vào: tổng +64.5R nhưng sụt tối đa 8.6R và lỗ trong 2018, 2021. Thắng chỉ ~17% vì đa số lệnh thoát theo thời gian.
+  Lọc thêm "nóng": +0.24R/lệnh, 186 lệnh.
+- Ảnh: `reports/charts/move_H1.png`, `move_H4.png` (dự đoán nhịp mạnh ngoài mẫu từ 1/12), `system_h4_equity.png`.
