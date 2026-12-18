@@ -50,8 +50,15 @@ def fit(tf: str) -> None:
     print(f"fit {tf}: {len(tr)} rows until {tr.index.max()}", flush=True)
 
 
-def predict(tf: str, df: pd.DataFrame) -> pd.Series:
+def model_dir(tf: str):
+    """Locally trained models win; otherwise use the ones shipped in the repo (models/<tf>)."""
+    from .paths import REPO
     d = ARTIFACTS / tf / "move_final"
+    return d if (d / "meta.json").exists() else REPO / "models" / tf
+
+
+def predict(tf: str, df: pd.DataFrame) -> pd.Series:
+    d = model_dir(tf)
     cols = json.loads((d / "meta.json").read_text())["cols"]
     X = df.reindex(columns=cols)
     p = np.mean([lgb.Booster(model_file=str(d / f"model_s{s}.txt")).predict(X) for s in range(SEEDS)], axis=0)
@@ -61,9 +68,21 @@ def predict(tf: str, df: pd.DataFrame) -> pd.Series:
 def update() -> None:
     from . import bars, dukascopy as D, ltf, macro
     from .dataset import build
+    from .paths import MACRO, REPO
     today = dt.date.today()
-    D.download_h1("XAUUSD", today.replace(day=1) - dt.timedelta(days=40), today)
-    D.download("XAUUSD", today - dt.timedelta(days=14), today - dt.timedelta(days=1), 1, 3)
+    # first run on a fresh clone downloads ~15 years of hourly candles (180 small files) and 60 days of minute candles;
+    # later runs only fetch what is new (existing files are skipped)
+    D.download_h1("XAUUSD", dt.date(2012, 1, 1), today)
+    D.download("XAUUSD", today - dt.timedelta(days=60), today - dt.timedelta(days=1), 1, 3)
+    if not (MACRO / "fomc.parquet").exists():
+        try:
+            macro.fetch_fomc()
+        except Exception as e:
+            print("FOMC calendar failed:", e)
+    g = REPO / "models" / "gdelt_news_tone.parquet"
+    if not (MACRO / "gdelt.parquet").exists() and g.exists():
+        import shutil
+        shutil.copy(g, MACRO / "gdelt.parquet")
     try:
         macro.fetch_fred()
     except Exception as e:  # macro is lagged anyway; keep the cached copy
