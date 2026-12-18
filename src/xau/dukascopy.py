@@ -65,6 +65,63 @@ def fetch_day(sym: str, day: dt.date, side: str = "BID", session: requests.Sessi
     return df[df["volume"] > 0]
 
 
+TICK_URL = "https://datafeed.dukascopy.com/datafeed/{sym}/{y:04d}/{m0:02d}/{d:02d}/{h:02d}h_ticks.bi5"
+
+
+def fetch_hour_m1(sym: str, ts: pd.Timestamp, session: requests.Session | None = None) -> pd.DataFrame:
+    """1-minute BID candles for one UTC hour built from Dukascopy tick data (used for today's hours,
+    because the daily minute file only appears after the day ends). Completed hours are cached."""
+    ts = pd.Timestamp(ts).floor("h")
+    path = RAW / f"{sym}_ticks" / f"{ts:%Y-%m-%d_%H}.parquet"
+    if path.exists():
+        return pd.read_parquet(path)
+    s = session or requests
+    url = TICK_URL.format(sym=sym, y=ts.year, m0=ts.month - 1, d=ts.day, h=ts.hour)
+    for attempt in range(8):
+        try:
+            r = s.get(url, timeout=30)
+            if r.status_code == 404:
+                return pd.DataFrame()
+            r.raise_for_status()
+            break
+        except requests.RequestException:
+            time.sleep(min(120, 5 * 2 ** attempt))
+    else:
+        raise RuntimeError(f"failed {url}")
+    if not r.content:
+        df = pd.DataFrame()
+    else:
+        raw = lzma.decompress(r.content)
+        n = len(raw) // 20
+        arr = np.array(struct.unpack(">" + "3i2f" * n, raw[: n * 20]), dtype=np.float64).reshape(n, 5)
+        bid = pd.Series(arr[:, 2] / POINT[sym], index=ts + pd.to_timedelta(arr[:, 0], unit="ms"))
+        vol = pd.Series(arr[:, 4], index=bid.index)
+        g = bid.resample("1min")
+        df = pd.DataFrame({"open": g.first(), "high": g.max(), "low": g.min(), "close": g.last(),
+                           "volume": vol.resample("1min").sum()}).dropna(subset=["open"])
+        df.index.name = "time"
+    if ts + pd.Timedelta(hours=1) <= pd.Timestamp.now(tz="UTC"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path)
+    return df
+
+
+def recent_m1(sym: str, since: pd.Timestamp, pause: float = 2.0) -> pd.DataFrame:
+    """Minute candles from `since` up to the last completed hour, from tick files."""
+    now = pd.Timestamp.now(tz="UTC").floor("h")
+    sess = requests.Session()
+    out = []
+    for ts in pd.date_range(pd.Timestamp(since).floor("h"), now - pd.Timedelta(hours=1), freq="h"):
+        if ts.weekday() == 5:
+            continue
+        cached = (RAW / f"{sym}_ticks" / f"{ts:%Y-%m-%d_%H}.parquet").exists()
+        out.append(fetch_hour_m1(sym, ts, sess))
+        if not cached:
+            time.sleep(pause)
+    out = [o for o in out if len(o)]
+    return pd.concat(out).sort_index() if out else pd.DataFrame()
+
+
 def download(sym: str, start: dt.date, end: dt.date, workers: int = 4, pause: float = 0.3) -> None:
     days = [start + dt.timedelta(n) for n in range((end - start).days + 1)]
     todo = [d for d in days if d.weekday() != 5 and not _day_path(sym, d).exists()]

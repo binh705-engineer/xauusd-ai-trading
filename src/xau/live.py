@@ -70,6 +70,12 @@ def update() -> None:
         print("FRED update failed:", e)
     h1 = D.load_h1()
     m1 = D.load_m1()
+    try:  # today's completed hours (the daily minute file appears only after the day ends)
+        rec = D.recent_m1("XAUUSD", m1.index.max() + pd.Timedelta(minutes=1))
+        if len(rec):
+            m1 = pd.concat([m1, rec[rec.index > m1.index.max()]])
+    except Exception as e:
+        print("tick update failed:", e)
     tail = m1[m1.index >= h1.index.max() + pd.Timedelta(hours=1)]
     if len(tail):  # hours not yet in a monthly file: build them from minute candles
         t = tail.resample("1h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})

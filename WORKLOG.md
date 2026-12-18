@@ -159,3 +159,15 @@
   Luôn mua ở cùng điểm vào: tổng +64.5R nhưng sụt tối đa 8.6R và lỗ trong 2018, 2021. Thắng chỉ ~17% vì đa số lệnh thoát theo thời gian.
   Lọc thêm "nóng": +0.24R/lệnh, 186 lệnh.
 - Ảnh: `reports/charts/move_H1.png`, `move_H4.png` (dự đoán nhịp mạnh ngoài mẫu từ 1/12), `system_h4_equity.png`.
+
+### 05:20 UTC 18/12 — độ bền, thêm khung, công cụ báo tín hiệu (Bình giao việc)
+- `src/xau/robust_h4.py`, `reports/system_h4_robustness.csv` (2018–2026): mọi biến thể còn lời.
+  Spread + trượt 1.5 USD: +0.17R; SL 2–4 ATR: +0.16 đến +0.23R; TP 1.5–3R: +0.19 đến +0.26R; vào trễ 1 nến: +0.21R.
+  Bộ lọc nóng: bỏ lệnh khi lặng (<20%) +0.235R, sụt 6.4R (chọn dùng); chỉ khi nóng ≥70% thì quá ít lệnh, kém hơn.
+- Cùng quy tắc trên khung khác (`reports/system_trend_all_tf.csv`, SL 3 ATR, bỏ khi lặng, 2018–2026):
+  H1 +0.112R × ~100 lệnh/năm (sụt 24R), H2 +0.165R × ~55 lệnh/năm (sụt 22R), H4 +0.235R × ~29 (sụt 6R), D1 swing +0.317R × ~6.
+  Nhưng 2013–2017 H1/H2/D1 đều âm (H1 −0.08R, H2 −0.04R, D1 −0.20R), chỉ H4 dương (+0.04R): khung nhỏ phụ thuộc vào thị trường tăng.
+  Lệnh bán gần hoà ở mọi khung.
+- Lấy dữ liệu trong ngày: `dukascopy.fetch_hour_m1/recent_m1` dựng nến M1 từ file tick theo giờ (file M1 theo ngày chỉ có sau khi hết ngày).
+- `src/xau/signals.py` + `scripts/signal_loop.sh` (đang chạy nền, mỗi giờ phút thứ 3): cập nhật dữ liệu, ghi `reports/signals.md`
+  (xu hướng, trạng thái nóng/lặng, lệnh đang mở với giá vào/SL/TP), lệnh mới thêm vào `reports/signals_log.csv` và hiện thông báo trên máy.
