@@ -74,6 +74,23 @@ và lúc nào lặng (tránh breakout).
 
 Chạy `scripts/move_now.sh` để cập nhật dữ liệu và xem trạng thái hiện tại trong `reports/move_now.md`.
 
+## 8. Lệnh kiểu 1:2 R:R (TP = 2 lần SL)
+
+Đã train model dự đoán lệnh mua/bán 1:2 có chạm TP trước SL không, với SL 1 ATR và SL theo cấu trúc (sau đáy/đỉnh gần nhất),
+rồi thử thêm cách "setup tài liệu cho hướng, model chọn setup nào đáng vào". Kết quả:
+- Không có cách nào chọn lệnh tốt hơn đáng kể so với vào mọi nến cùng chiều và cùng độ rộng SL. Lệnh bán luôn lỗ, lệnh mua lời chủ yếu nhờ vàng tăng dài hạn.
+- Điều rõ nhất: **độ rộng SL quyết định nhiều hơn điểm vào**. R trung bình mỗi lệnh 1:2 (2018–2026, đã trừ spread):
+
+| Khung | Chiều | SL 0.5–1 ATR | SL 1–2 ATR | SL 2–3 ATR |
+|---|---|---|---|---|
+| M15 | mua / bán | −0.32 / −0.33 | −0.11 / −0.15 | −0.03 / −0.07 |
+| H1 | mua / bán | −0.16 / −0.20 | +0.01 / −0.07 | +0.05 / −0.05 |
+| H2 | mua / bán | −0.09 / −0.17 | +0.04 / −0.07 | +0.10 / −0.08 |
+| H4 | mua / bán | −0.07 / −0.16 | +0.04 / −0.08 | +0.11 / −0.06 |
+| D1 | mua / bán | +0.12 / −0.24 | +0.21 / −0.16 | +0.38 / −0.12 |
+
+SL dưới 1 ATR bị nhiễu và spread "ăn" ở mọi khung. Nếu Bình hay đặt SL sát (kiểu entry LTF tinh), cần tỉ lệ thắng cao hơn 33% khá nhiều mới hoà.
+
 ## Tóm lại
 
 - Model **dự đoán được khi nào giá sắp chạy mạnh** (ổn định, càng khung nhỏ càng rõ).

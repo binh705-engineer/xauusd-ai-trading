@@ -140,3 +140,11 @@
   - M15 lỗ ở mọi cách (spread quá lớn so với SL).
 - Thử tiếp meta-labeling (`src/xau/train_meta.py`): setup tài liệu cho hướng, model dự đoán R kỳ vọng của lệnh 1:2 để chọn setup.
   Dự đoán tỉ lệ thắng thì chọn sai (SL hẹp); dự đoán thẳng R (huber) thì H4 lệnh mua top 10% +0.128R so với mua mọi nến +0.027R. Đang chạy mọi khung.
+
+### 04:00 UTC 18/12 — kết quả meta-labeling và độ rộng SL
+- Meta-labeling (dự đoán R), SL cấu trúc, lệnh mua top 10%: H1 +0.108R, H2 +0.128R, H4 +0.128R, D1 +0.426R; lệnh không chồng nhau t 2.1–2.9.
+  Lệnh bán luôn âm.
+- Kiểm tra lại: model gần như chỉ chọn lệnh mua có SL rộng tối đa (trung vị 3 ATR). So với mua mọi nến có SL 2–3 ATR:
+  H1 +0.096 so với +0.051, H4 +0.12 so với +0.11, D1 +0.49 so với +0.38. Phần lớn "lợi thế" là do SL rộng + xu hướng tăng của vàng, không phải do chọn setup.
+- Phát hiện dùng được (`reports/rr2_by_stop_width.csv`): với lệnh 1:2, SL hẹp (< 1 ATR) lỗ ở mọi khung, cả mua lẫn bán
+  (H1 −0.16R/−0.20R, M15 −0.32R); SL 2–3 ATR tốt hơn rõ. Spread + nhiễu ăn mất lệnh SL hẹp.
