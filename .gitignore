@@ -8,3 +8,12 @@ references/
 .ipynb_checkpoints/
 logs/*.log
 telegram.env
+# secrets / runtime outputs (regenerated every hour)
+telegram.env
+*.env
+logs/*.json
+logs/*.done
+reports/signals.md
+reports/signals_log.csv
+reports/move_now.md
+reports/charts/signal_*.png
