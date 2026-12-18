@@ -53,12 +53,23 @@ và Turtle Soup đỉnh (+0.06R) nhỉnh hơn mốc so sánh, nhưng chưa đủ
 Đã thêm vùng đảo chiều −2/−2.5 và −4/−4.5 cùng Inducement. Kiểm tra riêng (`reports/flipper_backtest.csv`): chưa có setup ổn định.
 Vùng lớn mua trên H4 có kết quả tốt (+0.35R, 9/10 năm dương) nhưng chỉ 22 lệnh trong 14 năm, chưa đủ để tin.
 
+## 6. Vòng 5: thêm xác nhận khung M15, tin tức GDELT, đặc trưng Flipper (dữ liệu M1 đến 12/2026)
+
+| Khung | Hướng (barrier / xu hướng) | AUC nhịp mạnh (đầy đủ / chỉ biến động) | Nhịp mạnh ở 20% cao / 20% thấp |
+|---|---|---|---|
+| M15 | 0.507 / 0.512 | **0.771** / 0.699 | 88% / 25% |
+| H1 | 0.511 / 0.505 | **0.731** / 0.661 | 79% / 23% |
+| H2 | 0.508 / 0.497 | **0.618** / 0.579 | 69% / 40% |
+| H4 | 0.489 / 0.488 | **0.596** / 0.558 | 66% / 43% |
+| D1 | 0.510 / 0.512 | **0.630** / 0.576 | 59% / 30% |
+
+Thêm khung nhỏ và tin tức không làm dự đoán hướng tốt lên.
+
 ## Tóm lại
 
 - Model **dự đoán được khi nào giá sắp chạy mạnh** (ổn định, càng khung nhỏ càng rõ).
 - Model **chưa dự đoán được hướng** tốt hơn ngẫu nhiên, kể cả khi chỉ xét tại các mức/setup trong tài liệu.
-- Bước tiếp theo: khi tải đủ M1, thêm xác nhận khung nhỏ (CHoCH M15 trong POI khung lớn, đúng cách vào lệnh của tài liệu)
-  và tin tức GDELT, rồi train lại H1/H2/H4/D1/M15 lần lượt.
+- Đã thử thêm xác nhận khung M15 và tin tức GDELT (vòng 5): không thay đổi kết luận.
 
 ## Model đã lưu
 `data/artifacts/<khung>/<phiên bản>/model.txt` (LightGBM), kèm dự đoán out-of-sample và độ quan trọng feature.

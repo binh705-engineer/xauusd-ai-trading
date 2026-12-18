@@ -107,3 +107,14 @@
 - **M15 (test 2018–2026)**: hướng balanced accuracy 0.507 (barrier) / 0.512 (xu hướng), vẫn ngang đoán mò.
   Model nhịp mạnh: AUC 0.771 (chỉ biến động 0.699); 20% cao nhất có nhịp mạnh 88%, 20% thấp nhất 25%. Ổn định 2018–2024 (0.76–0.82), yếu hơn 2025–26 (0.71 / 0.67).
 - Đã dừng trước H1. Chạy tiếp: `nohup scripts/round5.sh > logs/round5.log 2>&1 &` (bỏ qua bước đã xong).
+
+### 02:20 UTC 18/12 — vòng 5 xong (có xác nhận M15 + tin tức GDELT + đặc trưng Flipper)
+| Khung | Hướng (barrier / xu hướng) | AUC nhịp mạnh (đầy đủ / chỉ biến động) | Nhịp mạnh ở 20% cao / 20% thấp |
+|---|---|---|---|
+| M15 | 0.507 / 0.512 | 0.771 / 0.699 | 88% / 25% |
+| H1 | 0.511 / 0.505 | 0.731 / 0.661 | 79% / 23% |
+| H2 | 0.508 / 0.497 | 0.618 / 0.579 | 69% / 40% |
+| H4 | 0.489 / 0.488 | 0.596 / 0.558 | 66% / 43% |
+| D1 | 0.510 / 0.512 | 0.630 / 0.576 | 59% / 30% |
+- Đặc trưng M15 có trong dataset (81% số nến, vì M1 bắt đầu từ 2016) nhưng chỉ chiếm 2.7% độ quan trọng ở H1. Tin tức GDELT (`n_tone_chg`) đứng thứ 2 ở H1 nhưng không làm hướng tốt lên.
+- Kết luận không đổi: dự đoán được KHI NÀO có nhịp mạnh, chưa dự đoán được HƯỚNG.
