@@ -179,3 +179,11 @@
 - Mô phỏng cách TradingView lấy nến D1 đã đóng (`[1]` + lookahead): H4 290 lệnh +0.209R (Python 291, +0.213R), H1 y hệt.
 - Bình đã dán vào TradingView (Firefox): biên dịch không lỗi, vẽ đúng trên chart 1D OANDA:XAUUSD.
 - 06:02 UTC: Telegram đã kết nối (bot của Bình), gửi thử thành công. Token và chat id chỉ nằm trong `telegram.env` (git-ignored).
+
+### 06:30 UTC 18/12 — báo "sắp chạy mạnh" (Bình yêu cầu)
+- Telegram: `signals.hot_alerts` gửi tin khi một khung chuyển sang NÓNG (chỉ lúc đổi trạng thái), kèm mốc ±2.5 ATR, tỉ lệ lịch sử, xu hướng khung lớn.
+  Chọn khung trong `telegram.env` (HOT_TFS).
+- TradingView: `src/xau/move_proxy.py` = logistic theo giờ NY + 4 đặc trưng biến động, chạy được trong Pine.
+  AUC 2018–2026: H1 0.714 (model 0.731), H2 0.584 (0.618), H4 0.558 (0.596), D1 0.606 (0.630).
+  Indicator đánh dấu ô cam (NÓNG) / xám (lặng) dưới chart, thêm dòng trạng thái trong bảng, alertcondition "Sắp chạy mạnh".
+  Dùng bản gần đúng để bỏ lệnh lúc lặng làm H4 kém đi (+0.178R so với +0.213R) nên mặc định tắt; H1 gần như không đổi.

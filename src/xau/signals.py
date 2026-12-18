@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -128,6 +129,37 @@ def chart(r: dict, n: int = 140) -> str:
     return out
 
 
+HORIZON_TXT = {"H1": "12 giờ tới", "H2": "1 ngày tới", "H4": "2 ngày tới", "D1": "2 tuần tới"}
+
+
+def hot_alerts(res: list[dict], charts: dict) -> None:
+    """Telegram message when a timeframe switches to HOT (strong move likely), once per switch."""
+    import json
+    from . import telegram
+    from .labels import SETTINGS
+    state = Path("logs/hot_state.json")
+    prev = json.loads(state.read_text()) if state.exists() else {}
+    cfg = telegram._cfg()
+    tfs = [t.strip() for t in cfg.get("HOT_TFS", "H1,H2,H4,D1").split(",") if t.strip()]
+    timing = pd.read_csv("reports/timing_backtest.csv")
+    now = {}
+    for r in res:
+        hot = r["move_rank"] >= 0.7
+        now[r["tf"]] = hot
+        if hot and not prev.get(r["tf"], True) and r["tf"] in tfs:
+            d = _data(r["tf"])
+            A = float(d["atr"].iloc[-1]); c = r["price"]
+            b = "90-100%" if r["move_rank"] >= 0.9 else "70-90%"
+            t = timing[(timing.tf == r["tf"]) & (timing.bucket == b)].iloc[0]
+            msg = (f"🔥 XAUUSD {r['tf']} chuyển sang NÓNG ({r['move_rank']:.0%}) lúc {vn(r['bar'])} giờ VN.\n"
+                   f"Khả năng giá chạy ≥ {2.5 * A:.0f} USD (2.5 ATR) theo một hướng trong {HORIZON_TXT[r['tf']]}: "
+                   f"khoảng {t.move_rate:.0%} (trung bình {timing[(timing.tf == r['tf']) & (timing.bucket == 'all')].iloc[0].move_rate:.0%}).\n"
+                   f"Mốc: lên {c + 2.5 * A:.1f} / xuống {c - 2.5 * A:.1f} (giá hiện tại {c:.1f}).\n"
+                   f"Model không báo hướng. Xu hướng {'W1' if r['tf'] == 'D1' else 'D1'}: {r['trend']}.")
+            telegram.send(msg)
+    state.write_text(json.dumps(now))
+
+
 def vn(ts) -> str:
     return pd.Timestamp(ts).tz_convert("Asia/Ho_Chi_Minh").strftime("%d/%m %H:%M")
 
@@ -183,6 +215,7 @@ def main() -> None:
             if p and lc and str(lc["time"]) == p and not r["open"]:
                 telegram.send(f"XAUUSD {r['tf']}: đóng lệnh {lc['side']} {lc['entry']} → {lc['status']}.", charts.get(r["tf"]))
         state.write_text(json.dumps({r["tf"]: str(r["open"]["time"]) for r in res if r["open"]}))
+        hot_alerts(res, charts)
     if new_rows:
         (pd.concat([seen, pd.DataFrame(new_rows)]) if len(seen) else pd.DataFrame(new_rows)).to_csv(log, index=False)
         msg = "; ".join(f"{x['tf']} {x['side']} {x['entry']} SL {x['SL']} TP {x['TP']}" for x in new_rows)

@@ -1,6 +1,6 @@
 # Tín hiệu hệ thống theo xu hướng (lệnh 1:2)
 
-Cập nhật 18/12/2026 12:17 giờ VN, dữ liệu đến 18/12 12:00.
+Cập nhật 18/12/2026 13:12 giờ VN, dữ liệu đến 18/12 12:00.
 
 | Khung | Xu hướng khung lớn | Trạng thái thị trường | Lệnh đang mở | Giá vào | SL | TP | Đóng muộn nhất | Ghi chú |
 |---|---|---|---|---|---|---|---|---|
