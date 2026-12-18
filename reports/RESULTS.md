@@ -99,3 +99,14 @@ SL dưới 1 ATR bị nhiễu và spread "ăn" ở mọi khung. Nếu Bình hay 
 
 ## Model đã lưu
 `data/artifacts/<khung>/<phiên bản>/model.txt` (LightGBM), kèm dự đoán out-of-sample và độ quan trọng feature.
+
+## 9. Thử cải thiện hệ thống H4 (18/12/2026)
+Chi tiết: `reports/improve_h4.csv` (`python -m xau.improve`), danh mục nhiều khung: `scripts/improve_portfolio.py`.
+Chọn trên 2013–2017, kiểm tra trên 2018–2026. Hiện tại: 258 lệnh, +0.236R/lệnh, tổng 60.9R, sụt tối đa 6.4R, 8/9 năm có lời.
+- **Thoát lệnh** (hoà vốn ở 0.5/1/1.5R, trailing 2–4 ATR, chốt một phần ở 1R, đóng khi xu hướng D1 đổi):
+  không cách nào tốt hơn rõ. Hoà vốn ở 1.5R +0.242R (khác biệt nhỏ, không đáng kể). Trailing và chốt một phần đều kém hơn.
+- **Bộ lọc vào lệnh** (chỉ khi NÓNG, phiên London/NY, độ dốc EMA50, độ biến động): bớt lệnh, tổng R thấp hơn, không ổn định hơn.
+- **Ghép khung:** H4 + D1 tổng 77R nhưng D1 lỗ ở 2013–2017; thêm H2 làm sụt vốn lên 18.5R.
+- **Cho phép 2–3 lệnh H4 cùng lúc (cách nhau ≥ 6 nến):** tổng 84–96R, 9/9 năm có lời, nhưng sụt tối đa 9.7–10R.
+  Lời trên mỗi đơn vị sụt vốn gần như không đổi: tương đương tăng khối lượng.
+- **Kết luận:** giữ nguyên hệ thống hiện tại; bot không đổi.

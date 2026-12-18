@@ -190,3 +190,6 @@
 
 ### 10:30 UTC 18/12: tự chạy sau khi bật máy
 - Bình đồng ý thêm crontab `3 * * * * scripts/signal_once.sh` (flock, bỏ qua nếu ổ chưa mở). Vòng nohup cũ đã chết sau khi khởi động lại máy lúc 16:22 VN.
+
+### 11:30 UTC 18/12: thử cải thiện hệ thống H4
+- Thoát lệnh, bộ lọc, ghép khung, nhiều lệnh cùng lúc: không có bản nào tốt hơn rõ (xem RESULTS mục 9). Bot giữ nguyên.
