@@ -70,9 +70,9 @@ export PYTHONPATH=src
    HOT_TFS=H1,H2,H4,D1
    ```
 3. Mở bot của bạn, bấm **Start**, rồi chạy: `.venv/bin/python -m xau.telegram setup` (sẽ nhận được tin thử).
-4. Cho công cụ chạy nền, mỗi giờ tự cập nhật:
+4. Cho công cụ tự chạy mỗi giờ (cả sau khi tắt/bật máy), thêm vào lịch hẹn giờ của máy:
    ```bash
-   nohup scripts/signal_loop.sh > logs/signal_loop.log 2>&1 &
+   (crontab -l 2>/dev/null; echo "3 * * * * \"$PWD/scripts/signal_once.sh\" >/dev/null 2>&1") | crontab -
    ```
    Bot sẽ gửi: 🟢/🔴 **lệnh mới** (giá vào, SL, TP, ảnh chart), **lệnh đóng**, 🔥 **khung chuyển sang NÓNG**.
 

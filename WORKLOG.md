@@ -187,3 +187,6 @@
   AUC 2018–2026: H1 0.714 (model 0.731), H2 0.584 (0.618), H4 0.558 (0.596), D1 0.606 (0.630).
   Indicator đánh dấu ô cam (NÓNG) / xám (lặng) dưới chart, thêm dòng trạng thái trong bảng, alertcondition "Sắp chạy mạnh".
   Dùng bản gần đúng để bỏ lệnh lúc lặng làm H4 kém đi (+0.178R so với +0.213R) nên mặc định tắt; H1 gần như không đổi.
+
+### 10:30 UTC 18/12: tự chạy sau khi bật máy
+- Bình đồng ý thêm crontab `3 * * * * scripts/signal_once.sh` (flock, bỏ qua nếu ổ chưa mở). Vòng nohup cũ đã chết sau khi khởi động lại máy lúc 16:22 VN.
