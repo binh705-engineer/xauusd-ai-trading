@@ -177,4 +177,4 @@
   BOS/CHoCH fractal 2, SL 3 ATR Wilder, TP 2R, giữ tối đa 48/36/30/20 nến, mỗi lúc 1 lệnh), vẽ vào/SL/TP, alert() có giá, bảng thống kê.
 - Không có bộ lọc lặng của model. Đã thử thay bằng quy tắc đơn giản (ATR14/ATR100, giờ NY): không cải thiện, nên bỏ.
 - Mô phỏng cách TradingView lấy nến D1 đã đóng (`[1]` + lookahead): H4 290 lệnh +0.209R (Python 291, +0.213R), H1 y hệt.
-- Chưa biên dịch thử trên TradingView được (cần Bình duyệt mở trang trong trình duyệt); nhờ Bình dán thử và gửi lỗi nếu có.
+- Bình đã dán vào TradingView (Firefox): biên dịch không lỗi, vẽ đúng trên chart 1D OANDA:XAUUSD.
