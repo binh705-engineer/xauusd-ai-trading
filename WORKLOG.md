@@ -101,3 +101,9 @@
 ### 19:45 UTC — phiên bị ngắt, chạy lại
 - Các tiến trình nền dừng khi phiên trước tắt. Đã chạy lại bằng nohup: tải M1 (đang ở giữa 2021, 2016–2020 đã đủ) và vòng thử lại GDELT.
 - Khi M1 xong: train M15 đầy đủ, sau đó vòng 5 cho H1/H2/H4/D1, lần lượt từng model.
+
+### 01:35 UTC 18/12 — M15 đầy đủ xong, tạm dừng theo yêu cầu của Bình
+- M1 2016 → 12/2026 và GDELT đã tải đủ. `scripts/round5.sh` (chạy lại được, đánh dấu bước xong trong `logs/round5.done`).
+- **M15 (test 2018–2026)**: hướng balanced accuracy 0.507 (barrier) / 0.512 (xu hướng), vẫn ngang đoán mò.
+  Model nhịp mạnh: AUC 0.771 (chỉ biến động 0.699); 20% cao nhất có nhịp mạnh 88%, 20% thấp nhất 25%. Ổn định 2018–2024 (0.76–0.82), yếu hơn 2025–26 (0.71 / 0.67).
+- Đã dừng trước H1. Chạy tiếp: `nohup scripts/round5.sh > logs/round5.log 2>&1 &` (bỏ qua bước đã xong).
