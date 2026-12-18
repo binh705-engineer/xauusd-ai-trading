@@ -178,3 +178,4 @@
 - Không có bộ lọc lặng của model. Đã thử thay bằng quy tắc đơn giản (ATR14/ATR100, giờ NY): không cải thiện, nên bỏ.
 - Mô phỏng cách TradingView lấy nến D1 đã đóng (`[1]` + lookahead): H4 290 lệnh +0.209R (Python 291, +0.213R), H1 y hệt.
 - Bình đã dán vào TradingView (Firefox): biên dịch không lỗi, vẽ đúng trên chart 1D OANDA:XAUUSD.
+- 06:02 UTC: Telegram đã kết nối (bot của Bình), gửi thử thành công. Token và chat id chỉ nằm trong `telegram.env` (git-ignored).
