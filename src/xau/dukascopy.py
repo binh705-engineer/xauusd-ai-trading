@@ -159,12 +159,13 @@ def _month_path(sym: str, y: int, m: int) -> Path:
     return RAW / f"{sym}_H1" / f"{y:04d}-{m:02d}.parquet"
 
 
-def fetch_month_h1(sym: str, y: int, m: int, side: str = "BID", session: requests.Session | None = None) -> pd.DataFrame:
+def fetch_month_h1(sym: str, y: int, m: int, side: str = "BID", session: requests.Session | None = None,
+                   attempts: int = 10) -> pd.DataFrame:
     """One request per month of hourly candles: ~50x fewer requests than M1,
     which keeps us under Dukascopy's rate limit."""
     s = session or requests
     url = URL_H1.format(sym=sym, y=y, m0=m - 1, side=side)
-    for attempt in range(10):
+    for attempt in range(attempts):
         try:
             r = s.get(url, timeout=60)
             if r.status_code == 404:
@@ -200,7 +201,9 @@ def download_h1(sym: str, start: dt.date, end: dt.date) -> int:
         if path.exists() and per != today:
             continue
         try:
-            df = fetch_month_h1(sym, per.year, per.month, session=sess)
+            # the current month is refreshed every run; if the server is busy keep the cached copy
+            # (the newest hours are rebuilt from minute data anyway)
+            df = fetch_month_h1(sym, per.year, per.month, session=sess, attempts=2 if path.exists() else 10)
         except RuntimeError as e:
             print(f"  skip {per}: {e}", flush=True)
             missing += 1
