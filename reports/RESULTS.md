@@ -65,6 +65,15 @@ Vùng lớn mua trên H4 có kết quả tốt (+0.35R, 9/10 năm dương) nhưn
 
 Thêm khung nhỏ và tin tức không làm dự đoán hướng tốt lên.
 
+## 7. Dùng model nhịp mạnh để chọn thời điểm
+
+Kiểm tra không cần hướng (`reports/timing_backtest.csv`): lúc model chấm điểm cao, giá đi xa gấp khoảng 2 lần
+(H1: trung vị 3.9 ATR so với 1.8 ATR lúc thấp), nhưng cũng quét ngược mạnh hơn. Vì vậy đặt lệnh chờ hai phía vẫn chưa có lời
+ổn định. Cách dùng: bạn chọn hướng theo tài liệu; model cho biết lúc nào thị trường sắp chạy (nên vào, đặt mục tiêu xa, stop đủ rộng)
+và lúc nào lặng (tránh breakout).
+
+Chạy `scripts/move_now.sh` để cập nhật dữ liệu và xem trạng thái hiện tại trong `reports/move_now.md`.
+
 ## Tóm lại
 
 - Model **dự đoán được khi nào giá sắp chạy mạnh** (ổn định, càng khung nhỏ càng rõ).

@@ -118,3 +118,15 @@
 | D1 | 0.510 / 0.512 | 0.630 / 0.576 | 59% / 30% |
 - Đặc trưng M15 có trong dataset (81% số nến, vì M1 bắt đầu từ 2016) nhưng chỉ chiếm 2.7% độ quan trọng ở H1. Tin tức GDELT (`n_tone_chg`) đứng thứ 2 ở H1 nhưng không làm hướng tốt lên.
 - Kết luận không đổi: dự đoán được KHI NÀO có nhịp mạnh, chưa dự đoán được HƯỚNG.
+
+### 02:45 UTC 18/12 — dùng model nhịp mạnh để chọn thời điểm (Bình đồng ý)
+- `src/xau/timing.py`, `reports/timing_backtest.csv`: kiểm tra giá trị của thời điểm mà không cần đoán hướng.
+  Chiến lược thử: đặt 2 lệnh chờ ±0.5 ATR, SL 1 ATR, TP 2 ATR, có spread; chia theo xếp hạng nhân quả của xác suất nhịp mạnh.
+  - Lúc "nóng" giá đi xa hơn rõ rệt: trung vị quãng thuận H1 3.9 ATR (top 10%) so với 1.8 ATR (bottom 20%); M15 4.6 so với 1.7.
+  - Nhưng quét ngược cũng lớn hơn (H1 1.0 so với 0.5 ATR), nên lệnh chờ hai phía vẫn lỗ ở M15/H1/H2. H4 ngang hoà.
+    D1 top 10% +0.23R (t 2.95 khi tính chồng lệnh) nhưng khi lấy lệnh không chồng nhau chỉ còn +0.14R, t 0.8: chưa chắc.
+  - Kết luận: thời điểm một mình chưa đủ tạo lợi nhuận; giá trị là cho biết lúc nào nên đặt mục tiêu xa / tránh breakout,
+    còn hướng phải đến từ phân tích của Bình.
+- `src/xau/live.py` + `scripts/move_now.sh`: train model cuối trên toàn bộ dữ liệu (5 seed mỗi khung), cập nhật dữ liệu mới nhất
+  từ Dukascopy, chấm điểm nến vừa đóng của M15/H1/H2/H4/D1 → `reports/move_now.md` (xác suất, xếp hạng, trạng thái NÓNG/lặng,
+  biên độ thuận điển hình, ngưỡng 2.5 ATR bằng USD). Chỉ dùng nến đã đóng hẳn.
