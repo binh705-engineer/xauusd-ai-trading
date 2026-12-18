@@ -44,7 +44,7 @@ def tf_signal(tf: str, data_end: pd.Timestamp) -> dict:
     pos = b.index.get_indexer(d.index)
     hi, lo, c = b["high"].values, b["low"].values, b["close"].values
     A = d["atr"].values
-    open_trade, last_closed, free_at = None, None, -1
+    open_trade, last_closed, free_at, trades = None, None, -1, []
     for j in range(start, len(d)):
         i = pos[j]
         if side[j] == 0 or i <= free_at:
@@ -64,6 +64,8 @@ def tf_signal(tf: str, data_end: pd.Timestamp) -> dict:
                "SL": round(stop, 2), "TP": round(take, 2), "status": status,
                "close_by": (b.index[i + T.HOLD[tf]] if i + T.HOLD[tf] < len(b) else
                             d["close_time"].iloc[j] + T.HOLD[tf] * (b.index[i] - b.index[i - 1])) if status == "đang mở" else None}
+        tr_["exit_time"] = b.index[min(end, len(b) - 1)]
+        trades.append(tr_)
         free_at = end if status != "đang mở" else 10**12
         if status == "đang mở":
             open_trade = tr_
@@ -71,7 +73,59 @@ def tf_signal(tf: str, data_end: pd.Timestamp) -> dict:
             last_closed = tr_
     return {"tf": tf, "trend": {1: "TĂNG", -1: "GIẢM", 0: "không rõ"}[int(tr.iloc[-1])],
             "move_rank": float(pct.iloc[-1]), "price": float(c[pos[-1]]), "bar": d["close_time"].iloc[-1],
-            "open": open_trade, "last_closed": last_closed}
+            "open": open_trade, "last_closed": last_closed, "trades": trades, "trend_series": tr}
+
+
+def chart(r: dict, n: int = 140) -> str:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    tf = r["tf"]
+    b = load(tf)
+    b = b[b["close_time"] <= r["bar"]].iloc[-n:]
+    x = {t: i for i, t in enumerate(b.index)}
+    fig, ax = plt.subplots(figsize=(15, 7))
+    trd = r["trend_series"].reindex(b.index).fillna(0).values
+    for i, v in enumerate(trd):
+        if v:
+            ax.axvspan(i - 0.5, i + 0.5, color="#c8e6c9" if v > 0 else "#ffcdd2", alpha=0.35, lw=0)
+    for i, (o, hi, lo, c) in enumerate(b[["open", "high", "low", "close"]].values):
+        col = "#26a69a" if c >= o else "#ef5350"
+        ax.vlines(i, lo, hi, color=col, lw=0.8)
+        ax.add_patch(plt.Rectangle((i - 0.35, min(o, c)), 0.7, max(abs(c - o), 0.01), color=col))
+    for t in r["trades"]:
+        e_t = b.index[b.index.get_indexer([t["time"]], method="nearest")[0]] if False else None
+        # entry bar = the bar whose close_time equals the signal time
+        m = b.index[b["close_time"] == t["time"]]
+        if not len(m):
+            continue
+        i0 = x[m[0]]
+        i1 = x.get(t["exit_time"], len(b) - 1) if t["status"] != "đang mở" else len(b) + 8
+        up = t["side"] == "MUA"
+        ax.annotate("MUA" if up else "BÁN", (i0, t["entry"]), xytext=(i0, t["entry"] + (-1 if up else 1) * (b["high"] - b["low"]).mean() * 3),
+                    arrowprops=dict(arrowstyle="->", color="#1565c0" if up else "#c62828"), color="#1565c0" if up else "#c62828",
+                    ha="center", fontsize=9, fontweight="bold")
+        ax.hlines(t["entry"], i0, i1, color="#424242", lw=1.2)
+        ax.hlines(t["SL"], i0, i1, color="#d32f2f", lw=1.2, ls="--")
+        ax.hlines(t["TP"], i0, i1, color="#2e7d32", lw=1.2, ls="--")
+        if t["status"] == "đang mở":
+            for lv, lab, col in ((t["entry"], f"Vào {t['entry']}", "#424242"), (t["SL"], f"SL {t['SL']}", "#d32f2f"),
+                                 (t["TP"], f"TP {t['TP']}", "#2e7d32")):
+                ax.text(i1 + 0.5, lv, lab, color=col, va="center", fontsize=10, fontweight="bold")
+        else:
+            ax.text(i1, t["entry"], f" {t['status']}", fontsize=8, color="#616161", va="bottom")
+    ax.set_xlim(-1, len(b) + 22)
+    step = max(len(b) // 12, 1)
+    ax.set_xticks(range(0, len(b), step))
+    ax.set_xticklabels([pd.Timestamp(t).tz_convert("Asia/Ho_Chi_Minh").strftime("%d/%m %Hh") for t in b.index[::step]], rotation=30, fontsize=8)
+    st = "NÓNG" if r["move_rank"] >= 0.7 else ("lặng" if r["move_rank"] < 0.2 else "bình thường")
+    ax.set_title(f"XAUUSD {tf} (giờ VN). Nền xanh = xu hướng {'W1' if tf == 'D1' else 'D1'} tăng (chỉ mua), nền đỏ = giảm (chỉ bán). "
+                 f"Thị trường: {st} ({r['move_rank']:.0%}).\nNét liền = giá vào, đỏ đứt = SL, xanh đứt = TP. Nến cuối đóng lúc {vn(r['bar'])}.", fontsize=11)
+    ax.grid(alpha=0.2)
+    plt.tight_layout()
+    out = f"reports/charts/signal_{tf}.png"
+    plt.savefig(out, dpi=105); plt.close(fig)
+    return out
 
 
 def vn(ts) -> str:
@@ -107,6 +161,8 @@ def main() -> None:
     md += ["", "Quy tắc: hướng theo cấu trúc + EMA50 khung D1 (khung D1 dùng W1); vào khi có BOS/CHoCH nhỏ cùng hướng; "
            "SL 3 ATR, TP 2 lần SL; đóng khi hết thời gian; bỏ qua khi thị trường lặng. Kết quả kiểm tra quá khứ, không phải lời khuyên đầu tư."]
     Path("reports/signals.md").write_text("\n".join(md))
+    for r in res:
+        chart(r)
     if new_rows:
         (pd.concat([seen, pd.DataFrame(new_rows)]) if len(seen) else pd.DataFrame(new_rows)).to_csv(log, index=False)
         msg = "; ".join(f"{x['tf']} {x['side']} {x['entry']} SL {x['SL']} TP {x['TP']}" for x in new_rows)
