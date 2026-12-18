@@ -161,8 +161,28 @@ def main() -> None:
     md += ["", "Quy tắc: hướng theo cấu trúc + EMA50 khung D1 (khung D1 dùng W1); vào khi có BOS/CHoCH nhỏ cùng hướng; "
            "SL 3 ATR, TP 2 lần SL; đóng khi hết thời gian; bỏ qua khi thị trường lặng. Kết quả kiểm tra quá khứ, không phải lời khuyên đầu tư."]
     Path("reports/signals.md").write_text("\n".join(md))
-    for r in res:
-        chart(r)
+    charts = {r["tf"]: chart(r) for r in res}
+    from . import telegram
+    if telegram.enabled():
+        by_tf = {r["tf"]: r for r in res}
+        for x in new_rows:
+            r = by_tf[x["tf"]]
+            st = "NÓNG" if r["move_rank"] >= 0.7 else "bình thường"
+            msg = (f"XAUUSD {x['tf']}: {'🟢 MUA' if x['side'] == 'MUA' else '🔴 BÁN'} {x['entry']}\n"
+                   f"SL {x['SL']}  |  TP {x['TP']}\n"
+                   f"Vào lúc nến đóng {vn(x['time'])} (giờ VN). Đóng muộn nhất {vn(r['open']['close_by'])}.\n"
+                   f"Xu hướng {'W1' if x['tf'] == 'D1' else 'D1'}: {r['trend']}. Thị trường: {st} ({r['move_rank']:.0%}).\n"
+                   f"{NOTE[x['tf']]}. Kết quả kiểm tra quá khứ, không phải lời khuyên đầu tư.")
+            telegram.send(msg, charts.get(x["tf"]))
+        # trades that were open last run and are closed now
+        import json
+        state = Path("logs/open_trades.json")
+        prev = json.loads(state.read_text()) if state.exists() else {}
+        for r in res:
+            lc, p = r["last_closed"], prev.get(r["tf"])
+            if p and lc and str(lc["time"]) == p and not r["open"]:
+                telegram.send(f"XAUUSD {r['tf']}: đóng lệnh {lc['side']} {lc['entry']} → {lc['status']}.", charts.get(r["tf"]))
+        state.write_text(json.dumps({r["tf"]: str(r["open"]["time"]) for r in res if r["open"]}))
     if new_rows:
         (pd.concat([seen, pd.DataFrame(new_rows)]) if len(seen) else pd.DataFrame(new_rows)).to_csv(log, index=False)
         msg = "; ".join(f"{x['tf']} {x['side']} {x['entry']} SL {x['SL']} TP {x['TP']}" for x in new_rows)

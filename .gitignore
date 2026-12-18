@@ -7,3 +7,4 @@ references/
 *.pdf
 .ipynb_checkpoints/
 logs/*.log
+telegram.env
