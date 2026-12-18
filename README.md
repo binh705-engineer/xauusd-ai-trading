@@ -46,34 +46,23 @@ Chi tiết từng thí nghiệm: [`reports/RESULTS.md`](reports/RESULTS.md). Nh�
 
 ### Bước 1: Cài đặt (Ubuntu/Linux, làm một lần)
 ```bash
-git clone git@github.com:binh705-engineer/xauusd-ai-trading.git
+git clone https://github.com/binh705-engineer/xauusd-ai-trading.git
 cd xauusd-ai-trading
 pip install uv                      # trình quản lý Python nhanh
 uv venv --python 3.10 .venv
 uv pip install -r requirements.txt
 ```
 
-### Bước 2: Tải dữ liệu (làm một lần, mất vài giờ)
-Dữ liệu không nằm trong repo (xem mục 6). Tải lại miễn phí từ Dukascopy, FRED, GDELT:
+### Bước 2: Chạy thử một lần
+Model đã train sẵn nằm trong thư mục `models/`, **không cần tải dữ liệu lịch sử hay train lại**.
+Lần chạy đầu công cụ tự tải nến cần thiết từ Dukascopy (miễn phí, khoảng 15–30 phút), các lần sau chỉ tải phần mới:
 ```bash
 export PYTHONPATH=src
-.venv/bin/python -m xau.dukascopy --tf H1                       # nến H1 2012 → nay (~10 phút)
-scripts/download_m1_slow.sh 2016-01-01                          # nến M1 (chậm có chủ ý, ~6–8 giờ)
-.venv/bin/python -m xau.macro                                   # lãi suất, USD, VIX, lịch FOMC/NFP, tin tức
-.venv/bin/python -m xau.dataset --tf H1 H2 H4 D1 --rebuild-bars # dựng nến + đặc trưng
-.venv/bin/python -c "from xau import ltf; ltf.m15_features()"   # đặc trưng khung M15
-.venv/bin/python -m xau.dataset --tf M15 H1 H2 H4 D1            # dựng lại có M15
+.venv/bin/python -m xau.live update     # tải dữ liệu mới nhất
+.venv/bin/python -m xau.signals         # in bảng tín hiệu H1/H2/H4/D1, vẽ ảnh vào reports/charts/
 ```
 
-### Bước 3: Train model (khoảng 30 phút)
-```bash
-scripts/round5.sh                                    # train + kiểm tra walk-forward mọi khung
-.venv/bin/python -m xau.train_move --tf M15 H1 H2 H4 D1
-.venv/bin/python -m xau.timing                       # bảng tham chiếu cho tin "NÓNG"
-.venv/bin/python -m xau.live fit                     # model cuối dùng thực tế
-```
-
-### Bước 4: Nhận tín hiệu về Telegram
+### Bước 3: Nhận tín hiệu về Telegram
 1. Trên Telegram, nhắn **@BotFather** → `/newbot` → nhận **token**.
 2. Tạo file `telegram.env` trong thư mục dự án:
    ```
@@ -87,7 +76,7 @@ scripts/round5.sh                                    # train + kiểm tra walk-f
    ```
    Bot sẽ gửi: 🟢/🔴 **lệnh mới** (giá vào, SL, TP, ảnh chart), **lệnh đóng**, 🔥 **khung chuyển sang NÓNG**.
 
-### Bước 5: Xem trên TradingView
+### Bước 4: Xem trên TradingView
 Mở Pine Editor, dán file [`tradingview/xau_trend_system.pine`](tradingview/xau_trend_system.pine), bấm *Add to chart*.
 Hướng dẫn có hình: [`tradingview/HUONG_DAN.md`](tradingview/HUONG_DAN.md).
 
@@ -130,30 +119,3 @@ Những nguyên tắc để kết quả **trung thực**:
 - Đặc trưng chỉ dùng dữ liệu đã có tại thời điểm đó (có test tự động `tests/test_no_lookahead.py`).
 - Chọn cấu hình trên 2013–2017, kiểm tra trên 2018–2026 (dữ liệu chưa từng thấy).
 - Luôn trừ spread, so sánh với cách đơn giản ("luôn mua") để biết lời là nhờ chiến lược hay nhờ vàng tăng.
-
----
-
-## 6. Vì sao repo không chứa dữ liệu, model và PDF?
-
-- **Dữ liệu (~700 MB) và model:** quá lớn cho git, và tải lại / train lại được bằng các lệnh ở mục 3.
-- **PDF tài liệu:** là tài liệu có bản quyền của tác giả, không nên đăng lại.
-- **`telegram.env`:** chứa token bot, đưa lên là người khác điều khiển được bot của bạn.
-
-Bản đầy đủ (gồm dữ liệu, model, PDF) nằm trong file backup `.zip` trên máy.
-
----
-
-## 7. Bản đồ thư mục
-
-| Đường dẫn | Nội dung |
-|---|---|
-| `src/xau/dukascopy.py`, `bars.py`, `macro.py` | Tải dữ liệu, dựng nến, vĩ mô / tin tức |
-| `src/xau/features.py`, `ltf.py` | Đặc trưng phân tích kỹ thuật theo tài liệu |
-| `src/xau/labels.py`, `train.py`, `train_move.py` | Nhãn, model đoán hướng, model nhịp mạnh |
-| `src/xau/train_rr.py`, `train_meta.py`, `trend_rules.py`, `system_h4.py`, `robust_h4.py` | Lệnh 1:2, meta-labeling, hệ thống theo xu hướng, kiểm tra độ bền |
-| `src/xau/live.py`, `signals.py`, `telegram.py`, `move_proxy.py` | Chạy thực tế, tín hiệu, Telegram, bản rút gọn cho TradingView |
-| `scripts/` | Các script chạy nền (tải dữ liệu, train, vòng tín hiệu) |
-| `tradingview/` | Indicator Pine Script + hướng dẫn |
-| `reports/` | Kết quả, bảng backtest, biểu đồ |
-| `docs/METHODOLOGY.md` | Phương pháp, nguồn dữ liệu, tài liệu → đặc trưng |
-| `WORKLOG.md` | Nhật ký từng bước |

@@ -20,3 +20,4 @@ reports/charts/signal_*.png
 backups/
 !models/*.parquet
 !logs/.gitkeep
+!seed/**/*.parquet

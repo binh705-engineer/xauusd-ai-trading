@@ -68,21 +68,22 @@ def predict(tf: str, df: pd.DataFrame) -> pd.Series:
 def update() -> None:
     from . import bars, dukascopy as D, ltf, macro
     from .dataset import build
+    import shutil
     from .paths import MACRO, REPO
     today = dt.date.today()
-    # first run on a fresh clone downloads ~15 years of hourly candles (180 small files) and 60 days of minute candles;
-    # later runs only fetch what is new (existing files are skipped)
+    # fresh clone: start from the small seed copy shipped in the repo (hourly candles 2012->, macro, news tone),
+    # then only download what is new
+    seed = REPO / "seed"
+    for f in (seed / "XAUUSD_H1").glob("*.parquet"):
+        dst = D.RAW / "XAUUSD_H1" / f.name
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, dst)
+    for f in (seed / "macro").glob("*.parquet"):
+        if not (MACRO / f.name).exists():
+            shutil.copy(f, MACRO / f.name)
     D.download_h1("XAUUSD", dt.date(2012, 1, 1), today)
     D.download("XAUUSD", today - dt.timedelta(days=60), today - dt.timedelta(days=1), 1, 3)
-    if not (MACRO / "fomc.parquet").exists():
-        try:
-            macro.fetch_fomc()
-        except Exception as e:
-            print("FOMC calendar failed:", e)
-    g = REPO / "models" / "gdelt_news_tone.parquet"
-    if not (MACRO / "gdelt.parquet").exists() and g.exists():
-        import shutil
-        shutil.copy(g, MACRO / "gdelt.parquet")
     try:
         macro.fetch_fred()
     except Exception as e:  # macro is lagged anyway; keep the cached copy
