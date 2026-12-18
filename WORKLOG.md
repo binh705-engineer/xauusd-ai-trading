@@ -130,3 +130,13 @@
 - `src/xau/live.py` + `scripts/move_now.sh`: train model cuối trên toàn bộ dữ liệu (5 seed mỗi khung), cập nhật dữ liệu mới nhất
   từ Dukascopy, chấm điểm nến vừa đóng của M15/H1/H2/H4/D1 → `reports/move_now.md` (xác suất, xếp hạng, trạng thái NÓNG/lặng,
   biên độ thuận điển hình, ngưỡng 2.5 ATR bằng USD). Chỉ dùng nến đã đóng hẳn.
+
+### 03:30 UTC 18/12 — lệnh 1:2 R:R (Bình: "lệnh tôi hay là kiểu 2R:R"; "nếu chưa tốt thì cứ tiếp tục")
+- `src/xau/train_rr.py`, `scripts/rr2.sh`: mỗi nến mô phỏng lệnh mua và bán, TP = 2 × SL, có spread; nếu SL và TP cùng nến thì tính thua.
+  Hai kiểu SL: 1 ATR, và theo cấu trúc (sau đáy/đỉnh internal gần nhất + 0.1 ATR, trong khoảng 0.5–3 ATR). Model: xác suất chạm TP trước SL.
+  - SL 1 ATR: AUC 0.49–0.58, không phân biệt được. SL cấu trúc: AUC 0.61–0.65 nhưng chủ yếu vì học được độ rộng SL, không phải hướng;
+    nhóm model tự tin có tỉ lệ thắng cao hơn (~34%) nhưng R trung bình còn tệ hơn vì SL hẹp làm spread tính theo R lớn.
+  - Chỉ lệnh mua D1 có lời (vd. top 20% + nóng +0.56R, 41 lệnh không chồng nhau, t 2.4), nhưng mua mọi nến D1 cũng có lời: chủ yếu là xu hướng tăng của vàng.
+  - M15 lỗ ở mọi cách (spread quá lớn so với SL).
+- Thử tiếp meta-labeling (`src/xau/train_meta.py`): setup tài liệu cho hướng, model dự đoán R kỳ vọng của lệnh 1:2 để chọn setup.
+  Dự đoán tỉ lệ thắng thì chọn sai (SL hẹp); dự đoán thẳng R (huber) thì H4 lệnh mua top 10% +0.128R so với mua mọi nến +0.027R. Đang chạy mọi khung.
