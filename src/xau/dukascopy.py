@@ -115,7 +115,11 @@ def recent_m1(sym: str, since: pd.Timestamp, pause: float = 2.0) -> pd.DataFrame
         if ts.weekday() == 5:
             continue
         cached = (RAW / f"{sym}_ticks" / f"{ts:%Y-%m-%d_%H}.parquet").exists()
-        out.append(fetch_hour_m1(sym, ts, sess))
+        try:
+            out.append(fetch_hour_m1(sym, ts, sess))
+        except RuntimeError as e:  # server busy: keep the hours already fetched, the next run continues from here
+            print(f"  ticks stop at {ts}: {e}", flush=True)
+            break
         if not cached:
             time.sleep(pause)
     out = [o for o in out if len(o)]

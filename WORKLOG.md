@@ -193,3 +193,9 @@
 
 ### 11:30 UTC 18/12: thử cải thiện hệ thống H4
 - Thoát lệnh, bộ lọc, ghép khung, nhiều lệnh cùng lúc: không có bản nào tốt hơn rõ (xem RESULTS mục 9). Bot giữ nguyên.
+
+### 12:05 UTC 21/12: tự chạy khi mở máy
+- Bot lỗi mọi lượt từ 19/12 đến chiều 21/12: `.venv/bin/python` là symlink, hỏng khi ổ NTFS được mount bằng driver khác. `signal_once.sh` giờ tự chuyển sang `/usr/bin/python3.10` + thư viện trong `.venv`.
+- Bình yêu cầu chạy mỗi khi mở máy: thêm crontab `@reboot` (chờ 60 giây, rồi chờ ổ đĩa tối đa ~10 phút), giữ lịch mỗi giờ phút :03.
+- `recent_m1`: khi Dukascopy lỗi giữa chừng thì giữ các giờ đã tải.
+- Chạy thử với môi trường giống cron: thành công sau ~17 phút (bù dữ liệu 3 ngày, mạng tới Dukascopy chập chờn). Chưa thử khởi động lại máy thật.
